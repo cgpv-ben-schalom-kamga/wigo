@@ -1,17 +1,27 @@
-# wigo
+# Wigo
 
-Application de covoiturage intra Urbaine
+Application de covoiturage interurbain avec ramassage intermédiaire :
+un chauffeur peut prendre des passagers dans les villes situées sur son trajet.
 
-## Getting Started
+> Prototype réalisé dans le cadre du cours Technologies émergentes
+> (Cégep de Victoriaville, automne 2026).
 
-This project is a starting point for a Flutter application.
+## Technologies
 
-A few resources to get you started if this is your first Flutter project:
+- **Flutter** : technologie étudiée (application multiplateforme)
+- **Firebase Realtime Database** : persistance et suivi en temps réel
+- **Mapbox** : carte interactive et calcul d'itinéraire
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## État du projet
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+En développement. Fonctionnalités visées pour le prototype :
+publication d'un trajet, publication d'une demande, calcul de l'itinéraire
+et suivi en temps réel de la position du chauffeur.
+
+## Lancer l'application
+
+À compléter une fois le projet configuré.
+
+## Auteur
+
+Ben Schalom Kamga
