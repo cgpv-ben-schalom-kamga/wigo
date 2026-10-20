@@ -1,0 +1,5 @@
+package com.wigo.wigo
+
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity : FlutterActivity()
