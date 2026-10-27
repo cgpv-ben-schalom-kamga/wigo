@@ -1,21 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
-import 'package:firebase_database/firebase_database.dart';
+import 'package:provider/provider.dart';
+import 'data/services/firebase_service.dart';
+import 'data/repositories/trajet_repository.dart';
 
 void main() async{
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  final ref = FirebaseDatabase.instance.ref('test/connexion');
-  await ref.set({
-    'message': 'Wigo est connecté',
-    'date': DateTime.now().toIso8601String(),
-  });
-  final event = await ref.once(DatabaseEventType.value);
-  debugPrint('Lu depuis Firebase : ${event.snapshot.value}');
-  runApp(const MyApp());
+
+  runApp(
+    MultiProvider(
+      providers: [
+        Provider(create: (_) => FirebaseDbService()),
+        Provider(
+          create: (context) =>
+              TrajetRepository(firebaseService: context.read()),
+        ),
+      ],
+      child: const MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
