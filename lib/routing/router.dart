@@ -1,0 +1,18 @@
+import 'package:go_router/go_router.dart';
+
+import '../ui/trajet/widgets/accueil_screen.dart';
+import '../ui/trajet/widgets/publier_trajet_screen.dart';
+
+/// Routeur de l'application : associe chaque chemin à un écran.
+final router = GoRouter(
+  routes: [
+    GoRoute(
+      path: '/',
+      builder: (context, state) => const AccueilScreen(),
+    ),
+    GoRoute(
+      path: '/publier',
+      builder: (context, state) => const PublierTrajetScreen(),
+    ),
+  ],
+);
