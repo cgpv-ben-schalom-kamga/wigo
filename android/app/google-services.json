@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "204908943914",
+    "firebase_url": "https://wigo-covoiturage-default-rtdb.firebaseio.com",
     "project_id": "wigo-covoiturage",
     "storage_bucket": "wigo-covoiturage.firebasestorage.app"
   },

@@ -54,14 +54,15 @@ class DefaultFirebaseOptions {
     appId: '1:204908943914:android:f5ba71e10a136b9e384153',
     messagingSenderId: '204908943914',
     projectId: 'wigo-covoiturage',
+    databaseURL: 'https://wigo-covoiturage-default-rtdb.firebaseio.com',
     storageBucket: 'wigo-covoiturage.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCoQgpnYxvAo2fsCp8KsLiBSpMH09ULlsE',
     appId: '1:204908943914:ios:0837e07f49c4d408384153',
     messagingSenderId: '204908943914',
     projectId: 'wigo-covoiturage',
+    databaseURL: 'https://wigo-covoiturage-default-rtdb.firebaseio.com',
     storageBucket: 'wigo-covoiturage.firebasestorage.app',
     iosBundleId: 'com.wigo.wigo',
   );

@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 void main() async{
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  final ref = FirebaseDatabase.instance.ref('test/connexion');
+  await ref.set({
+    'message': 'Wigo est connecté',
+    'date': DateTime.now().toIso8601String(),
+  });
+  final event = await ref.once(DatabaseEventType.value);
+  debugPrint('Lu depuis Firebase : ${event.snapshot.value}');
   runApp(const MyApp());
 }
 
