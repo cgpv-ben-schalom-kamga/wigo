@@ -3,12 +3,20 @@ import 'package:flutter/foundation.dart';
 import '../../../data/repositories/trajet_repository.dart';
 import '../../../domain/models/trajet.dart';
 
+import '../../../data/repositories/lieu_repository.dart';
+import '../../../domain/models/lieu.dart';
+import '../../../domain/models/suggestion_lieu.dart';
+
 /// État et logique de l'écran « Publier un trajet ».
 class PublierTrajetViewModel extends ChangeNotifier {
 
-  PublierTrajetViewModel({required this._trajetRepository});
+  PublierTrajetViewModel({
+    required this._trajetRepository,
+    required this._lieuRepository,
+  });
 
   final TrajetRepository _trajetRepository;
+  final LieuRepository _lieuRepository;
 
   bool _enCours = false;
   bool get enCours => _enCours;
@@ -16,10 +24,15 @@ class PublierTrajetViewModel extends ChangeNotifier {
   String? _erreur;
   String? get erreur => _erreur;
 
+  Future<List<SuggestionLieu>> rechercherLieux(String texte) =>
+      _lieuRepository.rechercher(texte);
+  Future<Lieu> choisirLieu(SuggestionLieu s) => _lieuRepository.choisir(s);
+
+
   /// Publie un trajet. Retourne `true` si la publication a réussi.
   Future<bool> publier({
-    required String depart,
-    required String arrivee,
+    required Lieu depart,
+    required Lieu arrivee,
     required DateTime dateHeure,
     required int placesDisponibles,
   }) async {

@@ -7,15 +7,24 @@ import 'data/services/firebase_service.dart';
 import 'firebase_options.dart';
 import 'routing/router.dart';
 
+import 'ui/core/themes/app_theme.dart';
+
+import 'data/repositories/lieu_repository.dart';
+import 'data/services/places_service.dart';
+
+/// Point d'entrée de l'application
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialisation de Firebase
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
   runApp(const WigoApp());
 }
 
-/// Racine de l'application : fournit les dépendances et branche le routeur.
+/// Racine de l'application
+/// Fournit les dépendances et branche le routeur.
 class WigoApp extends StatelessWidget {
   const WigoApp({super.key});
 
@@ -28,9 +37,14 @@ class WigoApp extends StatelessWidget {
           create: (context) =>
               TrajetRepository(firebaseService: context.read()),
         ),
+        Provider(create: (_) => PlacesService()),
+        Provider(
+          create: (context) => LieuRepository(placesService: context.read()),
+        ),
       ],
       child: MaterialApp.router(
         title: 'Wigo',
+        theme: appTheme,
         routerConfig: router,
       ),
     );

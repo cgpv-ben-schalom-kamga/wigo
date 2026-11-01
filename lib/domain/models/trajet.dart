@@ -1,9 +1,9 @@
-
+import 'lieu.dart';
 
 class Trajet {
   final String id;
-  final String depart;
-  final String arrivee;
+  final Lieu depart;
+  final Lieu arrivee;
   final DateTime dateHeure;
   final int placesDisponibles;
 
@@ -19,8 +19,8 @@ class Trajet {
   /// Transformer les objects en données brut (json) avant
   /// de les stocker en bd
   Map<String, Object?> toMap() => {
-    'depart': depart,
-    'arrivee': arrivee,
+    'depart': depart.toMap(),
+    'arrivee': arrivee.toMap(),
     'dateHeure': dateHeure.toIso8601String(),
     'placesDisponibles': placesDisponibles,
   };
@@ -29,8 +29,8 @@ class Trajet {
   ///lisisble par l'application
   factory Trajet.fromMap(String id, Map<String, Object?> map) => Trajet(
     id: id,
-    depart: map['depart'] as String,
-    arrivee: map['arrivee'] as String,
+    depart: Lieu.fromMap(Map<Object?, Object?>.from(map['depart'] as Map)),
+    arrivee: Lieu.fromMap(Map<Object?, Object?>.from(map['arrivee'] as Map)),
     dateHeure: DateTime.parse(map['dateHeure'] as String),
     placesDisponibles: (map['placesDisponibles'] as num).toInt(),
   );

@@ -28,6 +28,11 @@ class AccueilScreen extends StatelessWidget {
               icon: Icon(Icons.search),
               label: Text('Je cherche un trajet'),
             ),
+            OutlinedButton.icon(
+              onPressed: () => context.push('/trajets'),
+              icon: const Icon(Icons.search),
+              label: const Text('Je cherche un trajet'),
+            ),
           ],
         ),
       ),

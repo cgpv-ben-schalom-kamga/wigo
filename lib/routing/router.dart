@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import '../ui/trajet/widgets/accueil_screen.dart';
 import '../ui/trajet/widgets/publier_trajet_screen.dart';
+import '../ui/trajet/widgets/liste_trajets_screen.dart';
 
 /// Routeur de l'application : associe chaque chemin à un écran.
 final router = GoRouter(
@@ -13,6 +14,10 @@ final router = GoRouter(
     GoRoute(
       path: '/publier',
       builder: (context, state) => const PublierTrajetScreen(),
+    ),
+    GoRoute(
+      path: '/trajets',
+      builder: (context, state) => const ListeTrajetsScreen(),
     ),
   ],
 );
