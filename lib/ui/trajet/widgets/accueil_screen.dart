@@ -23,15 +23,17 @@ class AccueilScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             // Désactivé (onPressed: null) tant que l'étape passager n'existe pas.
-            OutlinedButton.icon(
-              onPressed: null,
-              icon: Icon(Icons.search),
-              label: Text('Je cherche un trajet'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => context.push('/trajets'),
+            FilledButton.icon(
+              onPressed: () => context.push('/demande'),
               icon: const Icon(Icons.search),
               label: const Text('Je cherche un trajet'),
+            ),
+            const SizedBox(height: 12),
+            // Écran de vérification du développeur (adresses exactes visibles).
+            TextButton.icon(
+              onPressed: () => context.push('/trajets'),
+              icon: const Icon(Icons.list),
+              label: const Text('Trajets (test)'),
             ),
           ],
         ),

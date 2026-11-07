@@ -12,6 +12,8 @@ import 'ui/core/themes/app_theme.dart';
 import 'data/repositories/lieu_repository.dart';
 import 'data/services/places_service.dart';
 
+import 'data/repositories/demande_repository.dart';
+
 /// Point d'entrée de l'application
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,6 +42,9 @@ class WigoApp extends StatelessWidget {
         Provider(create: (_) => PlacesService()),
         Provider(
           create: (context) => LieuRepository(placesService: context.read()),
+        ),
+        Provider(
+          create: (context) => DemandeRepository(firebaseService: context.read()),
         ),
       ],
       child: MaterialApp.router(

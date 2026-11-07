@@ -2,6 +2,8 @@ import 'package:firebase_database/firebase_database.dart';
 
 class FirebaseDbService {
   final DatabaseReference _trajets = FirebaseDatabase.instance.ref('trajets');
+  final DatabaseReference _demandes = FirebaseDatabase.instance.ref('demandes');
+
 
   /// Ajoute un trajet dans la base de données.
   ///
@@ -33,5 +35,16 @@ class FirebaseDbService {
       }
       return resultat;
     });
+  }
+
+  /// Ajoute une demande de passager dans la base de données.
+  ///
+  /// Même principe que [ajouterTrajet] : push() réserve une clé unique,
+  /// ce qui évite les conflits si deux passagers publient en même temps.
+  /// Retourne la clé générée par Firebase.
+  Future<String> ajouterDemande(Map<String, Object?> data) async {
+    final nouvelle = _demandes.push();
+    await nouvelle.set(data);
+    return nouvelle.key!;
   }
 }
