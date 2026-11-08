@@ -1,0 +1,42 @@
+import 'package:geolocator/geolocator.dart';
+
+import '../../domain/models/erreur_localisation.dart';
+
+/// Accès à la position de l'appareil (permission comprise).
+class LocalisationService {
+  /// Lit la position une seule fois.
+  ///
+  /// Demande la permission au moment de l'appel, pas au lancement de l'app.
+  /// Lance une [ErreurLocalisation] si la lecture n'est pas possible.
+  Future<({double lat, double lng})> positionActuelle() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw const ErreurLocalisation(CauseLocalisation.serviceDesactive);
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied) {
+      throw const ErreurLocalisation(CauseLocalisation.permissionRefusee);
+    }
+    if (permission == LocationPermission.deniedForever) {
+      throw const ErreurLocalisation(
+        CauseLocalisation.permissionRefuseeDefinitivement,
+      );
+    }
+    final position = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 15),
+      ),
+    );
+    return (lat: position.latitude, lng: position.longitude);
+  }
+
+  /// Distance en mètres entre deux points.
+  double distanceM(double lat1, double lng1, double lat2, double lng2) =>
+      Geolocator.distanceBetween(lat1, lng1, lat2, lng2);
+
+  /// Ouvre les paramètres de l'application (permission refusée pour de bon).
+  Future<bool> ouvrirParametres() => Geolocator.openAppSettings();
+}

@@ -14,6 +14,9 @@ import 'data/services/places_service.dart';
 
 import 'data/repositories/demande_repository.dart';
 
+import 'data/services/geocodage_service.dart';
+import 'data/services/localisation_service.dart';
+
 /// Point d'entrée de l'application
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,8 +43,14 @@ class WigoApp extends StatelessWidget {
               TrajetRepository(firebaseService: context.read()),
         ),
         Provider(create: (_) => PlacesService()),
+        Provider(create: (_) => LocalisationService()),
+        Provider(create: (_) => GeocodageService()),
         Provider(
-          create: (context) => LieuRepository(placesService: context.read()),
+          create: (context) => LieuRepository(
+            placesService: context.read(),
+            localisationService: context.read(),
+            geocodageService: context.read(),
+          ),
         ),
         Provider(
           create: (context) => DemandeRepository(firebaseService: context.read()),

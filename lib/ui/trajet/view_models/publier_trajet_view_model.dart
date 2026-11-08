@@ -28,6 +28,10 @@ class PublierTrajetViewModel extends ChangeNotifier {
       _lieuRepository.rechercher(texte);
   Future<Lieu> choisirLieu(SuggestionLieu s) => _lieuRepository.choisir(s);
 
+  Future<Lieu> lieuActuel() => _lieuRepository.lieuActuel();
+
+  Future<void> ouvrirParametres() => _lieuRepository.ouvrirParametres();
+
 
   /// Publie un trajet. Retourne `true` si la publication a réussi.
   Future<bool> publier({

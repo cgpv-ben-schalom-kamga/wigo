@@ -137,6 +137,8 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
                   rechercher: _viewModel.rechercherLieux,
                   resoudre: _viewModel.choisirLieu,
                   onChanged: (lieu) => _depart = lieu,
+                  lieuActuel: _viewModel.lieuActuel,
+                  ouvrirParametres: _viewModel.ouvrirParametres,
                 ),
                 const SizedBox(height: 12),
                 ChampLieu(
