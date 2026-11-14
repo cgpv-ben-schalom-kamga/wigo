@@ -32,6 +32,9 @@ class GeocodageService {
       throw Exception('Géocodage : ${json['status']} ${json['error_message']}');
     }
     final resultats = json['results'] as List;
+    if (resultats.isEmpty) {
+      throw Exception('Géocodage : aucune adresse pour ce point.');
+    }
     return (resultats.first as Map)['formatted_address'] as String;
   }
 }

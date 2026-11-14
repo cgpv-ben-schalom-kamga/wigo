@@ -47,22 +47,66 @@ class _ChampLieuState extends State<ChampLieu> {
   /// réapparaissent quand le champ reprend le focus tout seul.
   bool _saisieActive = false;
 
-  /// Contrôleur fourni par RawAutocomplete, gardé pour remplir le champ.
-  TextEditingController? _controller;
+  /// Vrai quand une vraie recherche a renvoyé zéro résultat : on affiche alors
+  /// un message sous le champ.
+  bool _aucunResultat = false;
+
+  /// Contrôleur et focus possédés par le champ, pour pouvoir remplir le texte
+  /// et surveiller la perte de focus.
+  final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_gererFocus);
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_gererFocus);
+    _focusNode.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// Quand le champ perd le focus (ouverture d'un sélecteur de date, tap
+  /// ailleurs), on quitte le mode saisie. Ainsi, quand le focus revient tout
+  /// seul après la fermeture du sélecteur, aucune suggestion ne se rouvre tant
+  /// que l'utilisateur n'a pas retapé quelque chose.
+  void _gererFocus() {
+    if (!_focusNode.hasFocus) _saisieActive = false;
+  }
+
+  /// Met à jour le drapeau « aucun résultat » sans rebuild inutile.
+  void _majAucunResultat(bool valeur) {
+    if (_aucunResultat != valeur && mounted) {
+      setState(() => _aucunResultat = valeur);
+    }
+  }
 
   /// Attend 400 ms après la dernière frappe avant d'interroger Google.
   Future<Iterable<SuggestionLieu>> _options(TextEditingValue valeur) async {
-    if (!_saisieActive) return const [];
+    if (!_saisieActive) {
+      _majAucunResultat(false);
+      return const [];
+    }
     final texte = valeur.text.trim();
-    if (texte == _texteChoisi) return const [];
-    if (texte.length < 3) return const [];
+    if (texte == _texteChoisi || texte.length < 3) {
+      _majAucunResultat(false);
+      return const [];
+    }
     final id = ++_requete;
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (id != _requete) return const []; // une frappe plus récente a pris le relais
     try {
-      return await widget.rechercher(texte);
+      final resultats = await widget.rechercher(texte);
+      if (id != _requete) return const []; // idem après l'appel réseau
+      _majAucunResultat(resultats.isEmpty);
+      return resultats;
     } catch (e) {
       debugPrint('Places : $e');
+      _majAucunResultat(false);
       return const [];
     }
   }
@@ -71,6 +115,7 @@ class _ChampLieuState extends State<ChampLieu> {
   Future<void> _choisir(SuggestionLieu suggestion) async {
     _saisieActive = false;
     _texteChoisi = suggestion.libelle;
+    _aucunResultat = false;
     setState(() => _chargement = true);
     try {
       final lieu = await widget.resoudre(suggestion);
@@ -98,7 +143,8 @@ class _ChampLieuState extends State<ChampLieu> {
       if (!mounted) return;
       _saisieActive = false;
       _texteChoisi = lieu.libelle;
-      _controller?.text = lieu.libelle;
+      _aucunResultat = false;
+      _controller.text = lieu.libelle;
       setState(() => _lieu = lieu);
       widget.onChanged(lieu);
     } on ErreurLocalisation catch (e) {
@@ -157,17 +203,24 @@ class _ChampLieuState extends State<ChampLieu> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, contraintes) => RawAutocomplete<SuggestionLieu>(
+        textEditingController: _controller,
+        focusNode: _focusNode,
         optionsBuilder: _options,
         displayStringForOption: (s) => s.libelle,
         onSelected: _choisir,
         fieldViewBuilder: (context, controller, focusNode, onSubmit) {
-          _controller = controller;
           return TextFormField(
             controller: controller,
             focusNode: focusNode,
             onChanged: _saisieModifiee,
             decoration: InputDecoration(
               labelText: widget.label,
+              helperText: _aucunResultat
+                  ? 'Aucune adresse trouvée. Précise ta recherche.'
+                  : null,
+              helperStyle: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+              ),
               suffixIcon: _chargement
                   ? const Padding(
                 padding: EdgeInsets.all(12),
@@ -189,31 +242,37 @@ class _ChampLieuState extends State<ChampLieu> {
             _lieu == null ? 'Choisis une adresse dans la liste' : null,
           );
         },
-        optionsViewBuilder: (context, onSelected, options) => Align(
-          alignment: Alignment.topLeft,
-          child: Material(
-            elevation: 4,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: 240,
-                maxWidth: contraintes.maxWidth,
-              ),
-              child: ListView.builder(
-                padding: EdgeInsets.zero,
-                shrinkWrap: true,
-                itemCount: options.length,
-                itemBuilder: (context, i) {
-                  final s = options.elementAt(i);
-                  return ListTile(
-                    title: Text(s.principal),
-                    subtitle: s.secondaire.isEmpty ? null : Text(s.secondaire),
-                    onTap: () => onSelected(s),
-                  );
-                },
+        optionsViewBuilder: (context, onSelected, options) {
+          // Hors saisie active, on ne montre rien (évite la liste fantôme au
+          // retour du focus après un sélecteur de date).
+          if (!_saisieActive) return const SizedBox.shrink();
+          return Align(
+            alignment: Alignment.topLeft,
+            child: Material(
+              elevation: 4,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: 240,
+                  maxWidth: contraintes.maxWidth,
+                ),
+                child: ListView.builder(
+                  padding: EdgeInsets.zero,
+                  shrinkWrap: true,
+                  itemCount: options.length,
+                  itemBuilder: (context, i) {
+                    final s = options.elementAt(i);
+                    return ListTile(
+                      title: Text(s.principal),
+                      subtitle:
+                      s.secondaire.isEmpty ? null : Text(s.secondaire),
+                      onTap: () => onSelected(s),
+                    );
+                  },
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

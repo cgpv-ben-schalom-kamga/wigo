@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'dart:async';
 import '../../../data/repositories/demande_repository.dart';
 import '../../../domain/models/demande.dart';
 import '../../../domain/models/lieu.dart';
@@ -68,8 +69,13 @@ class PublierDemandeViewModel extends ChangeNotifier {
           const Duration(minutes: _expirationApresMin),
         ),
       );
-      await _demandeRepository.publierDemande(demande);
+      await _demandeRepository
+          .publierDemande(demande)
+          .timeout(const Duration(seconds: 10));
       return true;
+    } on TimeoutException {
+      _erreur = 'Connexion trop lente. Vérifie ton réseau et réessaie.';
+      return false;
     } catch (_) {
       _erreur = 'Impossible de publier la demande. Réessaie.';
       return false;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/trajet_repository.dart';
@@ -32,7 +34,6 @@ class PublierTrajetViewModel extends ChangeNotifier {
 
   Future<void> ouvrirParametres() => _lieuRepository.ouvrirParametres();
 
-
   /// Publie un trajet. Retourne `true` si la publication a réussi.
   Future<bool> publier({
     required Lieu depart,
@@ -52,8 +53,15 @@ class PublierTrajetViewModel extends ChangeNotifier {
         dateHeure: dateHeure,
         placesDisponibles: placesDisponibles,
       );
-      await _trajetRepository.publierTrajet(trajet);
+      // Firebase met l'écriture en file hors-ligne sans jamais répondre :
+      // le timeout coupe l'attente pour ne pas bloquer le spinner.
+      await _trajetRepository
+          .publierTrajet(trajet)
+          .timeout(const Duration(seconds: 10));
       return true;
+    } on TimeoutException {
+      _erreur = 'Connexion trop lente. Vérifie ton réseau et réessaie.';
+      return false;
     } catch (_) {
       _erreur = 'Impossible de publier le trajet. Réessaie.';
       return false;

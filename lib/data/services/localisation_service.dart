@@ -26,7 +26,7 @@ class LocalisationService {
     }
     final position = await Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
+        accuracy: LocationAccuracy.best,
         timeLimit: Duration(seconds: 15),
       ),
     );

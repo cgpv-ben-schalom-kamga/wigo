@@ -87,6 +87,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
   }
 
   /// Valide le formulaire, publie le trajet puis revient à l'écran précédent.
+  /// Valide le formulaire, publie le trajet puis revient à l'écran précédent.
   Future<void> _publier() async {
     // Les champs de lieu refusent la validation tant qu'aucune suggestion
     // n'est choisie : _depart et _arrivee ne sont donc pas nuls ici.
@@ -105,6 +106,16 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
       _heure!.hour,
       _heure!.minute,
     );
+    // Un trajet ne peut pas partir dans le passé (cas de l'heure passée
+    // choisie pour aujourd'hui, que le sélecteur d'heure ne bloque pas).
+    if (dateHeure.isBefore(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('L’heure de départ doit être dans le futur.'),
+        ),
+      );
+      return;
+    }
     final reussi = await _viewModel.publier(
       depart: _depart!,
       arrivee: _arrivee!,
