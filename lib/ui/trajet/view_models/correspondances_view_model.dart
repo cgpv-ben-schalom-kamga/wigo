@@ -12,11 +12,10 @@ import '../../../domain/services/matching_service.dart';
 /// correspondances à chaque changement.
 class CorrespondancesViewModel extends ChangeNotifier {
   CorrespondancesViewModel({
-    required Trajet trajet,
+    required this._trajet,
     required DemandeRepository demandeRepository,
-    required MatchingService matchingService,
-  }) : _trajet = trajet,
-       _matching = matchingService {
+    required this._matchingService,
+  }) {
     _abonnement = demandeRepository.demandes().listen(
       _surDemandes,
       onError: _surErreur,
@@ -24,7 +23,7 @@ class CorrespondancesViewModel extends ChangeNotifier {
   }
 
   final Trajet _trajet;
-  final MatchingService _matching;
+  final MatchingService _matchingService;
 
   /// Abonnement au flux Firebase, à annuler à la fermeture.
   late final StreamSubscription<List<Demande>> _abonnement;
@@ -51,7 +50,7 @@ class CorrespondancesViewModel extends ChangeNotifier {
   Future<void> _surDemandes(List<Demande> demandes) async {
     final id = ++_calcul;
     try {
-      final resultat = await _matching.pourTrajet(_trajet, demandes);
+      final resultat = await _matchingService.pourTrajet(_trajet, demandes);
       if (_ferme || id != _calcul) return;
       _correspondances = resultat;
       _erreur = null;
