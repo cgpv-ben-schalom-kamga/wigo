@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import '../ui/trajet/widgets/accueil_screen.dart';
 import '../ui/trajet/widgets/publier_trajet_screen.dart';
 import '../ui/trajet/widgets/liste_trajets_screen.dart';
+import '../ui/trajet/widgets/correspondances_screen.dart';
+import '../domain/models/trajet.dart';
 
 import '../ui/demande/widgets/publier_demande_screen.dart';
 
@@ -25,6 +27,13 @@ final router = GoRouter(
     GoRoute(
       path: '/demande',
       builder: (context, state) => const PublierDemandeScreen(),
+    ),
+
+    // Le trajet est passé en `extra` depuis la liste (pas de lecture par id).
+    GoRoute(
+      path: '/correspondances',
+      builder: (context, state) =>
+          CorrespondancesScreen(trajet: state.extra! as Trajet),
     ),
   ],
 );

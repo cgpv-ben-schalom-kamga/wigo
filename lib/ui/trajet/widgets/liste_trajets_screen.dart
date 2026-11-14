@@ -73,6 +73,8 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
                   title: Text('${t.depart.libelle} → ${t.arrivee.libelle}'),
                   subtitle: Text(_formater(t.dateHeure)),
                   trailing: Text('${t.placesDisponibles} places'),
+                  // Ouvre les passagers compatibles avec ce trajet.
+                  onTap: () => context.push('/correspondances', extra: t),
                 ),
               );
             },
