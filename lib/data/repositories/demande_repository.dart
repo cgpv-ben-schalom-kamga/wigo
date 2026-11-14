@@ -10,4 +10,11 @@ class DemandeRepository {
   /// Publie une nouvelle demande et retourne sa clé.
   Future<String> publierDemande(Demande demande) =>
       _firebaseService.ajouterDemande(demande.toMap());
+
+  /// Écoute le flux des demandes et le transforme en objets [Demande].
+  Stream<List<Demande>> demandes() => _firebaseService.ecouterDemandes().map(
+    (donnees) => donnees.entries
+        .map((e) => Demande.fromMap(e.key, e.value))
+        .toList(),
+  );
 }

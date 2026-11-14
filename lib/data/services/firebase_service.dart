@@ -24,8 +24,18 @@ class FirebaseDbService {
   ///
   /// À chaque ajout ou modification, émet tous les trajets sous la forme
   /// `{clé du trajet: champs du trajet}`.
-  Stream<Map<String, Map<String, Object?>>> ecouterTrajets() {
-    return _trajets.onValue.map((event) {
+  Stream<Map<String, Map<String, Object?>>> ecouterTrajets() =>
+      _ecouter(_trajets);
+
+  /// Écoute en continu les demandes publiées par les passagers.
+  ///
+  /// Même forme que [ecouterTrajets] : `{clé de la demande: champs}`.
+  Stream<Map<String, Map<String, Object?>>> ecouterDemandes() =>
+      _ecouter(_demandes);
+
+  /// Transforme chaque instantané d'un nœud en `{clé: champs}`.
+  Stream<Map<String, Map<String, Object?>>> _ecouter(DatabaseReference ref) {
+    return ref.onValue.map((event) {
       final resultat = <String, Map<String, Object?>>{};
       for (final enfant in event.snapshot.children) {
         final valeur = enfant.value;
