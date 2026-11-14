@@ -16,6 +16,8 @@ import 'data/repositories/demande_repository.dart';
 
 import 'data/services/geocodage_service.dart';
 import 'data/services/localisation_service.dart';
+import 'data/services/itineraire_service.dart';
+import 'domain/services/calcul_itineraire.dart';
 
 /// Point d'entrée de l'application
 Future<void> main() async {
@@ -45,6 +47,8 @@ class WigoApp extends StatelessWidget {
         Provider(create: (_) => PlacesService()),
         Provider(create: (_) => LocalisationService()),
         Provider(create: (_) => GeocodageService()),
+        // Exposé sous son interface : le matching ne connaît pas Mapbox.
+        Provider<CalculItineraire>(create: (_) => ItineraireService()),
         Provider(
           create: (context) => LieuRepository(
             placesService: context.read(),
