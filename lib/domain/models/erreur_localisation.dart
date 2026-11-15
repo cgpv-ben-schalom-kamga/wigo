@@ -4,6 +4,7 @@ enum CauseLocalisation {
   permissionRefusee,
   permissionRefuseeDefinitivement,
   horsZone,
+  delai,
 }
 
 /// Erreur prévue (pas un bogue) : l'écran affiche un message adapté à la cause.

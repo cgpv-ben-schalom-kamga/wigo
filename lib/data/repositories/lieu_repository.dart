@@ -66,10 +66,18 @@ class LieuRepository {
     if (distance > _rayonM) {
       throw const ErreurLocalisation(CauseLocalisation.horsZone);
     }
-    final libelle = await _geocodageService.adresse(
-      lat: position.lat,
-      lng: position.lng,
-    );
+    String libelle;
+    try {
+      libelle = await _geocodageService.adresse(
+        lat: position.lat,
+        lng: position.lng,
+      );
+    } catch (_) {
+      // Le geocodage inverse a echoue : les coordonnees restent valides,
+      // on met un libelle de repli que l'utilisateur peut corriger ensuite.
+      libelle =
+          'Ma position (${position.lat.toStringAsFixed(5)}, ${position.lng.toStringAsFixed(5)})';
+    }
     return Lieu(libelle: libelle, lat: position.lat, lng: position.lng);
   }
 

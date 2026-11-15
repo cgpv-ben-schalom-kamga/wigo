@@ -173,6 +173,8 @@ class _ChampLieuState extends State<ChampLieu> {
       'Permission bloquée : autorise la localisation dans les paramètres.',
       CauseLocalisation.horsZone =>
       'Tu es hors de la zone de service de Wigo.',
+      CauseLocalisation.delai =>
+      'Localisation trop longue. Approche-toi d\'une fenêtre ou réessaie dehors.',
     };
     final bloquee =
         cause == CauseLocalisation.permissionRefuseeDefinitivement;

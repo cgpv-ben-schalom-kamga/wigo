@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:geolocator/geolocator.dart';
 
 import '../../domain/models/erreur_localisation.dart';
@@ -24,13 +26,23 @@ class LocalisationService {
         CauseLocalisation.permissionRefuseeDefinitivement,
       );
     }
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.best,
-        timeLimit: Duration(seconds: 15),
-      ),
-    );
-    return (lat: position.latitude, lng: position.longitude);
+    try {
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+      return (lat: position.latitude, lng: position.longitude);
+    } on TimeoutException {
+      // Pas de fix GPS a temps (interieur, premier demarrage du capteur) :
+      // on se rabat sur la derniere position connue si elle existe.
+      final derniere = await Geolocator.getLastKnownPosition();
+      if (derniere != null) {
+        return (lat: derniere.latitude, lng: derniere.longitude);
+      }
+      throw const ErreurLocalisation(CauseLocalisation.delai);
+    }
   }
 
   /// Distance en mètres entre deux points.
