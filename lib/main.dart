@@ -1,7 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import 'data/repositories/trajet_repository.dart';
 import 'data/services/firebase_service.dart';
@@ -24,10 +23,6 @@ import 'domain/services/matching_service.dart';
 /// Point d'entrée de l'application
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Jeton public Mapbox (pk.), lu depuis env.json via
-  // --dart-define-from-file=env.json. Doit être posé avant tout MapWidget.
-  MapboxOptions.setAccessToken(const String.fromEnvironment('MAPBOX_TOKEN'));
 
   // Initialisation de Firebase
   await Firebase.initializeApp(
