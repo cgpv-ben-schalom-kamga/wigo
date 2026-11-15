@@ -121,6 +121,87 @@ class MatchingService {
     return a.demande.creeLe.compareTo(b.demande.creeLe);
   }
 
+  /// Trajets de conducteurs compatibles avec [demande], du meilleur au moins
+  /// bon. Symétrique de [pourTrajet] : chaque trajet a son propre trajet
+  /// direct, donc un appel direct par trajet (pas de cache commun ici).
+  Future<List<CorrespondanceTrajet>> pourDemande(
+    Demande demande,
+    List<Trajet> trajets, {
+    DateTime? maintenant,
+  }) async {
+    final candidats = trajets
+        .where((t) => _trajetEligible(t, demande))
+        .toList();
+    if (candidats.isEmpty) return const [];
+
+    final mesures = await Future.wait(
+      candidats.map((t) => _mesurerTrajet(t, demande)),
+    );
+    final retenues = <CorrespondanceTrajet>[
+      for (final c in mesures)
+        if (c != null &&
+            c.ecartMin <= parametres.ecartMaxMin &&
+            c.detourMin <= parametres.detourMaxMin)
+          c,
+    ];
+    retenues.sort(_comparerTrajet);
+    return retenues;
+  }
+
+  /// Filtre sans réseau : assez de places, heure souhaitée pas trop avant le
+  /// départ du conducteur.
+  bool _trajetEligible(Trajet t, Demande d) {
+    final plusTot = t.dateHeure.subtract(
+      Duration(minutes: parametres.ecartMaxMin),
+    );
+    return t.placesDisponibles >= d.nbPersonnes &&
+        !d.heureSouhaitee.isBefore(plusTot);
+  }
+
+  /// Mesure détour et écart pour un trajet ; null si l'itinéraire échoue.
+  Future<CorrespondanceTrajet?> _mesurerTrajet(Trajet t, Demande d) async {
+    final List<int> direct;
+    final List<int> segments;
+    try {
+      direct = await _itineraire.dureesSegments([t.depart, t.arrivee]);
+      segments = await _itineraire.dureesSegments([
+        t.depart,
+        d.depart,
+        d.arrivee,
+        t.arrivee,
+      ]);
+    } catch (_) {
+      return null;
+    }
+    if (segments.length != 3) return null;
+
+    final ramassage = t.dateHeure.add(Duration(seconds: segments[0]));
+    final depose = ramassage.add(Duration(seconds: segments[1]));
+    final detourMin = max(0, ((_somme(segments) - _somme(direct)) / 60).round());
+    final reference = d.typeHeure == TypeHeure.depart ? ramassage : depose;
+    final ecartMin =
+        (reference.difference(d.heureSouhaitee).inSeconds.abs() / 60).round();
+
+    return CorrespondanceTrajet(
+      trajet: t,
+      ecartMin: ecartMin,
+      detourMin: detourMin,
+      ramassageEstime: ramassage,
+      deposeEstimee: depose,
+    );
+  }
+
+  /// Même ordre que [_comparer], départage final sur l'heure de départ.
+  static int _comparerTrajet(CorrespondanceTrajet a, CorrespondanceTrajet b) {
+    final tranche = a.trancheEcart.compareTo(b.trancheEcart);
+    if (tranche != 0) return tranche;
+    final detour = a.detourMin.compareTo(b.detourMin);
+    if (detour != 0) return detour;
+    final ecart = a.ecartMin.compareTo(b.ecartMin);
+    if (ecart != 0) return ecart;
+    return a.trajet.dateHeure.compareTo(b.trajet.dateHeure);
+  }
+
   static int _somme(List<int> valeurs) =>
       valeurs.fold(0, (somme, v) => somme + v);
 }

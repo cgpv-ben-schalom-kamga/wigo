@@ -1,4 +1,5 @@
 import 'demande.dart';
+import 'trajet.dart';
 
 /// Couleur d'un détour, selon les minutes ajoutées au trajet du conducteur.
 enum CouleurDetour { vert, orange, rouge }
@@ -49,6 +50,32 @@ class Correspondance {
   int get trancheEcart => ecartMin <= 5 ? 0 : (ecartMin <= 10 ? 1 : 2);
 
   /// Code couleur du cahier : vert 0-5 min, orange 6-10 min, rouge au-delà.
+  CouleurDetour get couleur => switch (detourMin) {
+    <= 5 => CouleurDetour.vert,
+    <= 10 => CouleurDetour.orange,
+    _ => CouleurDetour.rouge,
+  };
+}
+
+/// Symétrique de [Correspondance], côté passager : un trajet de conducteur
+/// compatible avec une demande, et les mesures qui servent à le classer.
+class CorrespondanceTrajet {
+  const CorrespondanceTrajet({
+    required this.trajet,
+    required this.ecartMin,
+    required this.detourMin,
+    required this.ramassageEstime,
+    required this.deposeEstimee,
+  });
+
+  final Trajet trajet;
+  final int ecartMin;
+  final int detourMin;
+  final DateTime ramassageEstime;
+  final DateTime deposeEstimee;
+
+  int get trancheEcart => ecartMin <= 5 ? 0 : (ecartMin <= 10 ? 1 : 2);
+
   CouleurDetour get couleur => switch (detourMin) {
     <= 5 => CouleurDetour.vert,
     <= 10 => CouleurDetour.orange,
