@@ -31,6 +31,10 @@ class FauxItineraire implements CalculItineraire {
     if (echouePour.contains(cle)) throw Exception('routage impossible');
     return parRamassage[cle] ?? const [600, 2400, 600];
   }
+
+  @override
+  Future<List<({double lat, double lng})>> traceRoute(List<Lieu> points) async =>
+      throw UnimplementedError();
 }
 
 void main() {

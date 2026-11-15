@@ -24,6 +24,72 @@ void main() {
     ],
   });
 
+  /// Réponse Mapbox avec une géométrie geojson (coordonnées lng,lat).
+  String reponseTrace(List<List<double>> coords) => jsonEncode({
+    'code': 'Ok',
+    'routes': [
+      {
+        'geometry': {'type': 'LineString', 'coordinates': coords},
+        'legs': [
+          {'duration': 100},
+        ],
+      },
+    ],
+  });
+
+  group('ItineraireService.traceRoute', () {
+    test('convertit la géométrie geojson en points (lat, lng)', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          reponseTrace([
+            [-71.96, 46.05],
+            [-71.80, 46.20],
+            [-71.20, 46.80],
+          ]),
+          200,
+        ),
+      );
+      final service = ItineraireService(client: client, token: 'test');
+
+      final trace = await service.traceRoute([a, b]);
+
+      expect(trace, hasLength(3));
+      expect(trace.first.lat, 46.05);
+      expect(trace.first.lng, -71.96);
+      expect(trace.last.lat, 46.80);
+    });
+
+    test('demande overview=full et geometries=geojson', () async {
+      late Uri url;
+      final client = MockClient((requete) async {
+        url = requete.url;
+        return http.Response(
+          reponseTrace([
+            [-71.96, 46.05],
+            [-71.20, 46.80],
+          ]),
+          200,
+        );
+      });
+      final service = ItineraireService(client: client, token: 'test');
+
+      await service.traceRoute([a, b]);
+
+      expect(url.queryParameters['overview'], 'full');
+      expect(url.queryParameters['geometries'], 'geojson');
+    });
+
+    test('propage une erreur de code Mapbox', () async {
+      final client = MockClient(
+        (_) async =>
+            http.Response(jsonEncode({'code': 'NoRoute', 'routes': []}), 200),
+      );
+      final service = ItineraireService(client: client, token: 'test');
+
+      expect(() => service.traceRoute([a, b]), throwsException);
+    });
+  });
+
   group('ItineraireService', () {
     test('renvoie une durée par segment, dans l\'ordre', () async {
       final client = MockClient(
