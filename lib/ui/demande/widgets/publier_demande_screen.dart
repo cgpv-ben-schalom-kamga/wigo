@@ -123,7 +123,16 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
         ? 'Heure de départ'
         : 'Heure d’arrivée';
     return Scaffold(
-      appBar: AppBar(title: const Text('Je cherche un trajet')),
+      appBar: AppBar(
+        title: const Text('Je cherche un trajet'),
+        actions: [
+          IconButton(
+            tooltip: 'Trajets compatibles sur la carte',
+            icon: const Icon(Icons.map),
+            onPressed: () => context.push('/demande/carte'),
+          ),
+        ],
+      ),
       body: ListenableBuilder(
         listenable: _viewModel,
         builder: (context, _) {

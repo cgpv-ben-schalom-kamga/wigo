@@ -9,6 +9,7 @@ import '../ui/trajet/widgets/liste_trajets_screen.dart';
 import '../ui/trajet/widgets/correspondances_screen.dart';
 import '../ui/trajet/widgets/carte_chauffeur_screen.dart';
 import '../ui/demande/widgets/publier_demande_screen.dart';
+import '../ui/demande/widgets/carte_passager_screen.dart';
 
 /// Navigateur racine : les écrans poussés avec cette clé couvrent la barre
 /// du bas (formulaire plein écran).
@@ -62,6 +63,12 @@ final router = GoRouter(
             GoRoute(
               path: '/demande',
               builder: (context, state) => const PublierDemandeScreen(),
+              routes: [
+                GoRoute(
+                  path: 'carte',
+                  builder: (context, state) => const CartePassagerScreen(),
+                ),
+              ],
             ),
           ],
         ),
