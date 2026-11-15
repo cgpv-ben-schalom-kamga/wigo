@@ -24,12 +24,10 @@ class CorrespondanceTracee {
 class CarteChauffeurViewModel extends ChangeNotifier {
   CarteChauffeurViewModel({
     required TrajetRepository trajetRepository,
-    required DemandeRepository demandeRepository,
+    required this._demandeRepository,
     required MatchingService matchingService,
-    required CalculItineraire itineraire,
-  }) : _demandeRepository = demandeRepository,
-       _matching = matchingService,
-       _itineraire = itineraire {
+    required this._itineraire,
+  }) : _matching = matchingService {
     _abonnement = trajetRepository.trajets().listen(
       _surTrajets,
       onError: _surErreurTrajets,
