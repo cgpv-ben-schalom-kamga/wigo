@@ -46,7 +46,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Trajets disponibles')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/publier'),
+        onPressed: () => context.push('/trajets/publier'),
         icon: const Icon(Icons.add),
         label: const Text('Publier'),
       ),

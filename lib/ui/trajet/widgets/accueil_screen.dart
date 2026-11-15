@@ -18,7 +18,7 @@ class AccueilScreen extends StatelessWidget {
           children: [
             FilledButton.icon(
               // Formulaire plein écran, poussé par-dessus la barre.
-              onPressed: () => context.push('/publier'),
+              onPressed: () => context.push('/trajets/publier'),
               icon: const Icon(Icons.directions_car),
               label: const Text('Je conduis'),
             ),

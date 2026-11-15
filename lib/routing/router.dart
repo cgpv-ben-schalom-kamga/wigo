@@ -48,6 +48,11 @@ final router = GoRouter(
                   builder: (context, state) =>
                       CorrespondancesScreen(trajet: state.extra! as Trajet),
                 ),
+                // Formulaire dans l'onglet Trajets : la barre reste visible.
+                GoRoute(
+                  path: 'publier',
+                  builder: (context, state) => const PublierTrajetScreen(),
+                ),
               ],
             ),
           ],
@@ -69,12 +74,6 @@ final router = GoRouter(
           ],
         ),
       ],
-    ),
-    // Formulaire plein écran, poussé sur le navigateur racine (couvre la barre).
-    GoRoute(
-      parentNavigatorKey: _cleRacine,
-      path: '/publier',
-      builder: (context, state) => const PublierTrajetScreen(),
     ),
   ],
 );
