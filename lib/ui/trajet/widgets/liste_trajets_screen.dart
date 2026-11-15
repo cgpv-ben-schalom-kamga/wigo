@@ -74,7 +74,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
                   subtitle: Text(_formater(t.dateHeure)),
                   trailing: Text('${t.placesDisponibles} places'),
                   // Ouvre les passagers compatibles avec ce trajet.
-                  onTap: () => context.push('/correspondances', extra: t),
+                  onTap: () => context.push('/trajets/correspondances', extra: t),
                 ),
               );
             },

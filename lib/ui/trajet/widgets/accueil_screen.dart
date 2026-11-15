@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// Écran d'accueil : point d'entrée vers les actions du conducteur et du passager.
+/// Onglet d'accueil : les deux actions principales. Les autres destinations
+/// (Trajets, Demande, Carte) sont dans la barre du bas.
 class AccueilScreen extends StatelessWidget {
   const AccueilScreen({super.key});
 
@@ -16,29 +17,17 @@ class AccueilScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FilledButton.icon(
-              // push empile l'écran : le context.pop() de l'écran de publication revient ici.
+              // Formulaire plein écran, poussé par-dessus la barre.
               onPressed: () => context.push('/publier'),
               icon: const Icon(Icons.directions_car),
               label: const Text('Je conduis'),
             ),
             const SizedBox(height: 12),
-            // Désactivé (onPressed: null) tant que l'étape passager n'existe pas.
             FilledButton.icon(
-              onPressed: () => context.push('/demande'),
+              // Bascule sur l'onglet Demande.
+              onPressed: () => context.go('/demande'),
               icon: const Icon(Icons.search),
               label: const Text('Je cherche un trajet'),
-            ),
-            const SizedBox(height: 12),
-            // Écran de vérification du développeur (adresses exactes visibles).
-            TextButton.icon(
-              onPressed: () => context.push('/trajets'),
-              icon: const Icon(Icons.list),
-              label: const Text('Trajets (test)'),
-            ),
-            TextButton.icon(
-              onPressed: () => context.push('/carte-test'),
-              icon: const Icon(Icons.map),
-              label: const Text('Carte (test)'),
             ),
           ],
         ),

@@ -1,45 +1,80 @@
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../domain/models/trajet.dart';
+import '../ui/core/widgets/scaffold_avec_nav.dart';
 import '../ui/trajet/widgets/accueil_screen.dart';
 import '../ui/trajet/widgets/publier_trajet_screen.dart';
 import '../ui/trajet/widgets/liste_trajets_screen.dart';
 import '../ui/trajet/widgets/correspondances_screen.dart';
 import '../ui/trajet/widgets/carte_test_screen.dart';
-import '../domain/models/trajet.dart';
-
 import '../ui/demande/widgets/publier_demande_screen.dart';
 
-/// Routeur de l'application : associe chaque chemin à un écran.
+/// Navigateur racine : les écrans poussés avec cette clé couvrent la barre
+/// du bas (formulaire plein écran).
+final _cleRacine = GlobalKey<NavigatorState>();
+
+/// Routeur de l'application.
+///
+/// Une barre de navigation à 4 onglets (Accueil, Trajets, Demande, Carte) via
+/// StatefulShellRoute : chaque onglet garde son état. Les écrans de détail
+/// d'un onglet (passagers compatibles d'un trajet) s'empilent dans l'onglet,
+/// la barre reste visible ; le formulaire de publication, lui, est poussé
+/// par-dessus la barre.
 final router = GoRouter(
+  navigatorKey: _cleRacine,
+  initialLocation: '/accueil',
   routes: [
-    GoRoute(
-      path: '/',
-      builder: (context, state) => const AccueilScreen(),
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          ScaffoldAvecNav(navigationShell: navigationShell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/accueil',
+              builder: (context, state) => const AccueilScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/trajets',
+              builder: (context, state) => const ListeTrajetsScreen(),
+              routes: [
+                GoRoute(
+                  path: 'correspondances',
+                  builder: (context, state) =>
+                      CorrespondancesScreen(trajet: state.extra! as Trajet),
+                ),
+              ],
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/demande',
+              builder: (context, state) => const PublierDemandeScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/carte',
+              builder: (context, state) => const CarteTestScreen(),
+            ),
+          ],
+        ),
+      ],
     ),
+    // Formulaire plein écran, poussé sur le navigateur racine (couvre la barre).
     GoRoute(
+      parentNavigatorKey: _cleRacine,
       path: '/publier',
       builder: (context, state) => const PublierTrajetScreen(),
-    ),
-    GoRoute(
-      path: '/trajets',
-      builder: (context, state) => const ListeTrajetsScreen(),
-    ),
-
-    GoRoute(
-      path: '/demande',
-      builder: (context, state) => const PublierDemandeScreen(),
-    ),
-
-    GoRoute(
-      path: '/carte-test',
-      builder: (context, state) => const CarteTestScreen(),
-    ),
-
-    // Le trajet est passé en `extra` depuis la liste (pas de lecture par id).
-    GoRoute(
-      path: '/correspondances',
-      builder: (context, state) =>
-          CorrespondancesScreen(trajet: state.extra! as Trajet),
     ),
   ],
 );
