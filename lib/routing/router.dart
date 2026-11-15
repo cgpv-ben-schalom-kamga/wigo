@@ -4,6 +4,7 @@ import '../ui/trajet/widgets/accueil_screen.dart';
 import '../ui/trajet/widgets/publier_trajet_screen.dart';
 import '../ui/trajet/widgets/liste_trajets_screen.dart';
 import '../ui/trajet/widgets/correspondances_screen.dart';
+import '../ui/trajet/widgets/carte_test_screen.dart';
 import '../domain/models/trajet.dart';
 
 import '../ui/demande/widgets/publier_demande_screen.dart';
@@ -27,6 +28,11 @@ final router = GoRouter(
     GoRoute(
       path: '/demande',
       builder: (context, state) => const PublierDemandeScreen(),
+    ),
+
+    GoRoute(
+      path: '/carte-test',
+      builder: (context, state) => const CarteTestScreen(),
     ),
 
     // Le trajet est passé en `extra` depuis la liste (pas de lecture par id).

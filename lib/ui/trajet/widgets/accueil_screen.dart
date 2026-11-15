@@ -35,6 +35,11 @@ class AccueilScreen extends StatelessWidget {
               icon: const Icon(Icons.list),
               label: const Text('Trajets (test)'),
             ),
+            TextButton.icon(
+              onPressed: () => context.push('/carte-test'),
+              icon: const Icon(Icons.map),
+              label: const Text('Carte (test)'),
+            ),
           ],
         ),
       ),

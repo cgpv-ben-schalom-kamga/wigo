@@ -2,6 +2,19 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Dépôt privé du SDK Mapbox : authentifié par le jeton secret
+        // MAPBOX_DOWNLOADS_TOKEN (scope Downloads:Read), lu dans le
+        // gradle.properties global de l'utilisateur, jamais commité.
+        maven {
+            url = uri("https://api.mapbox.com/downloads/v2/releases/maven")
+            authentication {
+                create<BasicAuthentication>("basic")
+            }
+            credentials {
+                username = "mapbox"
+                password = providers.gradleProperty("MAPBOX_DOWNLOADS_TOKEN").orNull ?: ""
+            }
+        }
     }
 }
 
