@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../data/repositories/trajet_repository.dart';
 import '../../../domain/models/trajet.dart';
@@ -8,23 +9,51 @@ import '../../../domain/models/trajet.dart';
 import '../../../data/repositories/lieu_repository.dart';
 import '../../../domain/models/lieu.dart';
 import '../../../domain/models/suggestion_lieu.dart';
+import '../../../domain/services/calcul_itineraire.dart';
 
 /// État et logique de l'écran « Publier un trajet ».
+///
+/// Pilote aussi la carte de saisie : dès que le départ est choisi, un
+/// marqueur apparaît et la carte s'y centre ; dès que la destination l'est,
+/// le tracé de l'itinéraire s'affiche automatiquement.
 class PublierTrajetViewModel extends ChangeNotifier {
 
   PublierTrajetViewModel({
     required this._trajetRepository,
     required this._lieuRepository,
+    required this._itineraire,
   });
 
   final TrajetRepository _trajetRepository;
   final LieuRepository _lieuRepository;
+  final CalculItineraire _itineraire;
 
   bool _enCours = false;
   bool get enCours => _enCours;
 
   String? _erreur;
   String? get erreur => _erreur;
+
+  // --- État de la carte de saisie ---
+
+  Lieu? _depart;
+  Lieu? get depart => _depart;
+  LatLng? get departPoint =>
+      _depart == null ? null : LatLng(_depart!.lat, _depart!.lng);
+
+  Lieu? _arrivee;
+  Lieu? get arrivee => _arrivee;
+  LatLng? get arriveePoint =>
+      _arrivee == null ? null : LatLng(_arrivee!.lat, _arrivee!.lng);
+
+  List<LatLng> _trace = const [];
+  List<LatLng> get trace => _trace;
+
+  bool _chargementTrace = false;
+  bool get chargementTrace => _chargementTrace;
+
+  /// Numéro du dernier calcul de tracé : un résultat périmé est ignoré.
+  int _calculTrace = 0;
 
   Future<List<SuggestionLieu>> rechercherLieux(String texte) =>
       _lieuRepository.rechercher(texte);
@@ -33,6 +62,50 @@ class PublierTrajetViewModel extends ChangeNotifier {
   Future<Lieu> lieuActuel() => _lieuRepository.lieuActuel();
 
   Future<void> ouvrirParametres() => _lieuRepository.ouvrirParametres();
+
+  /// Appelé par le champ Départ : met à jour le marqueur et recalcule le
+  /// tracé si la destination est déjà connue.
+  void majDepart(Lieu? lieu) {
+    _depart = lieu;
+    _recalculerTrace();
+    notifyListeners();
+  }
+
+  /// Appelé par le champ Destination : déclenche le tracé automatique.
+  void majArrivee(Lieu? lieu) {
+    _arrivee = lieu;
+    _recalculerTrace();
+    notifyListeners();
+  }
+
+  /// Recalcule le tracé départ → arrivée quand les deux points sont connus.
+  Future<void> _recalculerTrace() async {
+    if (_depart == null || _arrivee == null) {
+      _trace = const [];
+      _chargementTrace = false;
+      return;
+    }
+    final id = ++_calculTrace;
+    _chargementTrace = true;
+    notifyListeners();
+    try {
+      final pts = _versLatLng(
+        await _itineraire.traceRoute([_depart!, _arrivee!]),
+      );
+      if (id != _calculTrace) return;
+      _trace = pts;
+    } catch (e) {
+      if (id != _calculTrace) return;
+      debugPrint('Tracé publier : $e');
+      _trace = const [];
+    }
+    if (id != _calculTrace) return;
+    _chargementTrace = false;
+    notifyListeners();
+  }
+
+  List<LatLng> _versLatLng(List<({double lat, double lng})> pts) =>
+      [for (final p in pts) LatLng(p.lat, p.lng)];
 
   /// Publie un trajet. Retourne `true` si la publication a réussi.
   Future<bool> publier({

@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/lieu_repository.dart';
 import '../../../domain/models/demande.dart';
-import '../../../domain/models/lieu.dart';
+import '../../../domain/services/calcul_itineraire.dart';
+import '../../core/themes/app_theme.dart';
+import '../../core/widgets/carte_wigo.dart';
 import '../../core/widgets/champ_lieu.dart';
 import '../view_models/publier_demande_view_model.dart';
 
-/// Écran de demande d'un passager.
+/// Écran de demande d'un passager, centré sur la carte : départ → marqueur +
+/// centrage, destination → tracé automatique. Le formulaire (type d'heure,
+/// date, heure, personnes) reste en bas.
 class PublierDemandeScreen extends StatefulWidget {
   const PublierDemandeScreen({super.key});
 
@@ -17,22 +23,18 @@ class PublierDemandeScreen extends StatefulWidget {
   State<PublierDemandeScreen> createState() => _PublierDemandeScreenState();
 }
 
-/// État de [PublierDemandeScreen] : lieux, type d'heure, date, heure, personnes.
 class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
   final _formKey = GlobalKey<FormState>();
   final _personnesCtrl = TextEditingController(text: '1');
+  final _carteCtrl = MapController();
 
   late final PublierDemandeViewModel _viewModel;
 
-  /// Lieux choisis dans les suggestions, ou null tant qu'il n'y en a pas.
-  Lieu? _depart;
-  Lieu? _arrivee;
-
-  /// Le passager vise une heure de départ ou une heure d'arrivée.
   TypeHeure _typeHeure = TypeHeure.depart;
-
   DateTime? _date;
   TimeOfDay? _heure;
+
+  String _dernierRecadrage = '';
 
   @override
   void initState() {
@@ -40,17 +42,49 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     _viewModel = PublierDemandeViewModel(
       demandeRepository: context.read<DemandeRepository>(),
       lieuRepository: context.read<LieuRepository>(),
+      itineraire: context.read<CalculItineraire>(),
     );
+    _viewModel.addListener(_recadrer);
   }
 
   @override
   void dispose() {
+    _viewModel.removeListener(_recadrer);
     _personnesCtrl.dispose();
     _viewModel.dispose();
+    _carteCtrl.dispose();
     super.dispose();
   }
 
-  /// Vérifie que le nombre de personnes est un entier entre 1 et le maximum.
+  void _recadrer() {
+    final dep = _viewModel.departPoint;
+    final arr = _viewModel.arriveePoint;
+    final trace = _viewModel.trace;
+    final signature = '${dep?.latitude},${dep?.longitude}|'
+        '${arr?.latitude},${arr?.longitude}|${trace.length}';
+    if (signature == _dernierRecadrage) return;
+    _dernierRecadrage = signature;
+    try {
+      if (trace.length >= 2) {
+        _carteCtrl.fitCamera(CameraFit.coordinates(
+          coordinates: trace,
+          padding: const EdgeInsets.fromLTRB(40, 180, 40, 240),
+        ));
+      } else if (dep != null && arr != null) {
+        _carteCtrl.fitCamera(CameraFit.coordinates(
+          coordinates: [dep, arr],
+          padding: const EdgeInsets.fromLTRB(40, 180, 40, 240),
+        ));
+      } else if (dep != null) {
+        _carteCtrl.move(dep, 14);
+      } else if (arr != null) {
+        _carteCtrl.move(arr, 14);
+      }
+    } catch (_) {
+      // Carte pas encore prête.
+    }
+  }
+
   String? _validerPersonnes(String? valeur) {
     final n = int.tryParse(valeur ?? '');
     if (n == null || n < 1 || n > PublierDemandeViewModel.maxPersonnes) {
@@ -59,9 +93,8 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     return null;
   }
 
-  /// Ouvre le calendrier et mémorise la date choisie.
   Future<void> _choisirDate() async {
-    FocusScope.of(context).unfocus(); // évite que les suggestions se rouvrent
+    FocusScope.of(context).unfocus();
     final choix = await showDatePicker(
       context: context,
       initialDate: _date ?? DateTime.now(),
@@ -72,7 +105,6 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     if (choix != null) setState(() => _date = choix);
   }
 
-  /// Ouvre l'horloge et mémorise l'heure choisie.
   Future<void> _choisirHeure() async {
     FocusScope.of(context).unfocus();
     final choix = await showTimePicker(
@@ -83,11 +115,11 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     if (choix != null) setState(() => _heure = choix);
   }
 
-  /// Valide le formulaire, publie la demande puis revient à l'accueil.
   Future<void> _publier() async {
-    // Les champs de lieu refusent la validation tant qu'aucune suggestion
-    // n'est choisie : _depart et _arrivee ne sont donc pas nuls ici.
     if (!_formKey.currentState!.validate()) return;
+    final depart = _viewModel.depart;
+    final arrivee = _viewModel.arrivee;
+    if (depart == null || arrivee == null) return;
     if (_date == null || _heure == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Choisis la date et l’heure.')),
@@ -102,8 +134,8 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
       _heure!.minute,
     );
     final reussi = await _viewModel.publier(
-      depart: _depart!,
-      arrivee: _arrivee!,
+      depart: depart,
+      arrivee: arrivee,
       typeHeure: _typeHeure,
       heureSouhaitee: heureSouhaitee,
       nbPersonnes: int.parse(_personnesCtrl.text),
@@ -119,118 +151,166 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final libelleHeure = _typeHeure == TypeHeure.depart
-        ? 'Heure de départ'
-        : 'Heure d’arrivée';
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Je cherche un trajet'),
-        actions: [
-          IconButton(
-            tooltip: 'Trajets compatibles sur la carte',
-            icon: const Icon(Icons.map),
-            onPressed: () => context.push('/demande/carte'),
+      appBar: AppBar(title: const Text('Je cherche un trajet')),
+      body: Form(
+        key: _formKey,
+        child: ListenableBuilder(
+          listenable: _viewModel,
+          builder: (context, _) => Stack(
+            children: [
+              _carte(),
+              _champsHaut(),
+              _formulaireBas(),
+            ],
           ),
-        ],
+        ),
       ),
-      body: ListenableBuilder(
-        listenable: _viewModel,
-        builder: (context, _) {
-          return Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                ChampLieu(
-                  label: 'Départ',
-                  rechercher: _viewModel.rechercherLieux,
-                  resoudre: _viewModel.choisirLieu,
-                  onChanged: (lieu) => _depart = lieu,
-                  lieuActuel: _viewModel.lieuActuel,
-                  ouvrirParametres: _viewModel.ouvrirParametres,
-                ),
-                const SizedBox(height: 12),
-                ChampLieu(
-                  label: 'Destination',
-                  rechercher: _viewModel.rechercherLieux,
-                  resoudre: _viewModel.choisirLieu,
-                  onChanged: (lieu) => _arrivee = lieu,
-                ),
-                const SizedBox(height: 16),
-                SegmentedButton<TypeHeure>(
-                  segments: const [
-                    ButtonSegment(
-                      value: TypeHeure.depart,
-                      label: Text('Partir à'),
-                    ),
-                    ButtonSegment(
-                      value: TypeHeure.arrivee,
-                      label: Text('Arriver à'),
-                    ),
-                  ],
-                  selected: {_typeHeure},
-                  onSelectionChanged: (choix) =>
-                      setState(() => _typeHeure = choix.first),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _choisirDate,
-                        child: Text(
-                          _date == null
-                              ? 'Choisir la date'
-                              : '${_date!.day}/${_date!.month}/${_date!.year}',
-                        ),
+    );
+  }
+
+  Widget _carte() {
+    final polylignes = <Polyline>[];
+    if (_viewModel.trace.length >= 2) {
+      polylignes.add(Polyline(
+        points: _viewModel.trace,
+        color: WigoCouleurs.vert,
+        strokeWidth: 5,
+      ));
+    }
+    final marqueurs = <Marker>[];
+    final dep = _viewModel.departPoint;
+    final arr = _viewModel.arriveePoint;
+    if (dep != null) marqueurs.add(MarqueursWigo.depart(dep));
+    if (arr != null) marqueurs.add(MarqueursWigo.arrivee(arr));
+
+    return Positioned.fill(
+      child: CarteWigo(
+        controller: _carteCtrl,
+        polylignes: polylignes,
+        marqueurs: marqueurs,
+      ),
+    );
+  }
+
+  Widget _champsHaut() {
+    return Positioned(
+      top: 8,
+      left: 8,
+      right: 8,
+      child: Card(
+        elevation: 5,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ChampLieu(
+                label: 'Départ',
+                rechercher: _viewModel.rechercherLieux,
+                resoudre: _viewModel.choisirLieu,
+                onChanged: _viewModel.majDepart,
+                lieuActuel: _viewModel.lieuActuel,
+                ouvrirParametres: _viewModel.ouvrirParametres,
+              ),
+              const SizedBox(height: 8),
+              ChampLieu(
+                label: 'Destination',
+                rechercher: _viewModel.rechercherLieux,
+                resoudre: _viewModel.choisirLieu,
+                onChanged: _viewModel.majArrivee,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _formulaireBas() {
+    final libelleHeure =
+        _typeHeure == TypeHeure.depart ? 'Partir à' : 'Arriver à';
+    return Positioned(
+      left: 8,
+      right: 8,
+      bottom: 8,
+      child: Card(
+        elevation: 8,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<TypeHeure>(
+                segments: const [
+                  ButtonSegment(value: TypeHeure.depart, label: Text('Partir à')),
+                  ButtonSegment(value: TypeHeure.arrivee, label: Text('Arriver à')),
+                ],
+                selected: {_typeHeure},
+                onSelectionChanged: (choix) =>
+                    setState(() => _typeHeure = choix.first),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _choisirDate,
+                      child: Text(
+                        _date == null
+                            ? 'Date'
+                            : '${_date!.day}/${_date!.month}/${_date!.year}',
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _choisirHeure,
-                        child: Text(
-                          _heure == null
-                              ? libelleHeure
-                              : _heure!.format(context),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _personnesCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre de personnes',
                   ),
-                  keyboardType: TextInputType.number,
-                  validator: _validerPersonnes,
-                ),
-                if (_viewModel.erreur != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _viewModel.erreur!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _choisirHeure,
+                      child: Text(
+                        _heure == null ? libelleHeure : _heure!.format(context),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 74,
+                    child: TextFormField(
+                      controller: _personnesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Pers.',
+                        isDense: true,
+                      ),
+                      keyboardType: TextInputType.number,
+                      validator: _validerPersonnes,
                     ),
                   ),
                 ],
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _viewModel.enCours ? null : _publier,
-                  child: _viewModel.enCours
-                      ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                      : const Text('Publier la demande'),
+              ),
+              if (_viewModel.erreur != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _viewModel.erreur!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ],
-            ),
-          );
-        },
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _viewModel.enCours ? null : _publier,
+                child: _viewModel.enCours
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Voir les trajets compatibles'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

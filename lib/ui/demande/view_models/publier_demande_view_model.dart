@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'dart:async';
 import '../../../data/repositories/demande_repository.dart';
@@ -6,16 +7,22 @@ import '../../../domain/models/demande.dart';
 import '../../../domain/models/lieu.dart';
 import '../../../domain/models/suggestion_lieu.dart';
 import '../../../data/repositories/lieu_repository.dart';
+import '../../../domain/services/calcul_itineraire.dart';
 
 /// État et logique de l'écran « Je cherche un trajet ».
+///
+/// Pilote aussi la carte de saisie : départ → marqueur + centrage,
+/// destination → tracé automatique de l'itinéraire souhaité.
 class PublierDemandeViewModel extends ChangeNotifier {
   PublierDemandeViewModel({
     required this._demandeRepository,
     required this._lieuRepository,
+    required this._itineraire,
   });
 
   final DemandeRepository _demandeRepository;
   final LieuRepository _lieuRepository;
+  final CalculItineraire _itineraire;
 
   // PROVISOIRE : ces valeurs viendront plus tard du nœud `parametres`
   // (demande.maxPersonnes et demande.expirationApresMin).
@@ -28,6 +35,26 @@ class PublierDemandeViewModel extends ChangeNotifier {
   String? _erreur;
   String? get erreur => _erreur;
 
+  // --- État de la carte de saisie ---
+
+  Lieu? _depart;
+  Lieu? get depart => _depart;
+  LatLng? get departPoint =>
+      _depart == null ? null : LatLng(_depart!.lat, _depart!.lng);
+
+  Lieu? _arrivee;
+  Lieu? get arrivee => _arrivee;
+  LatLng? get arriveePoint =>
+      _arrivee == null ? null : LatLng(_arrivee!.lat, _arrivee!.lng);
+
+  List<LatLng> _trace = const [];
+  List<LatLng> get trace => _trace;
+
+  bool _chargementTrace = false;
+  bool get chargementTrace => _chargementTrace;
+
+  int _calculTrace = 0;
+
   Future<List<SuggestionLieu>> rechercherLieux(String texte) =>
       _lieuRepository.rechercher(texte);
 
@@ -36,6 +63,46 @@ class PublierDemandeViewModel extends ChangeNotifier {
   Future<Lieu> lieuActuel() => _lieuRepository.lieuActuel();
 
   Future<void> ouvrirParametres() => _lieuRepository.ouvrirParametres();
+
+  void majDepart(Lieu? lieu) {
+    _depart = lieu;
+    _recalculerTrace();
+    notifyListeners();
+  }
+
+  void majArrivee(Lieu? lieu) {
+    _arrivee = lieu;
+    _recalculerTrace();
+    notifyListeners();
+  }
+
+  Future<void> _recalculerTrace() async {
+    if (_depart == null || _arrivee == null) {
+      _trace = const [];
+      _chargementTrace = false;
+      return;
+    }
+    final id = ++_calculTrace;
+    _chargementTrace = true;
+    notifyListeners();
+    try {
+      final pts = _versLatLng(
+        await _itineraire.traceRoute([_depart!, _arrivee!]),
+      );
+      if (id != _calculTrace) return;
+      _trace = pts;
+    } catch (e) {
+      if (id != _calculTrace) return;
+      debugPrint('Tracé demande : $e');
+      _trace = const [];
+    }
+    if (id != _calculTrace) return;
+    _chargementTrace = false;
+    notifyListeners();
+  }
+
+  List<LatLng> _versLatLng(List<({double lat, double lng})> pts) =>
+      [for (final p in pts) LatLng(p.lat, p.lng)];
 
   /// Publie une demande. Retourne `true` si la publication a réussi.
   Future<bool> publier({
