@@ -17,4 +17,15 @@ class TrajetRepository {
         .map((e) => Trajet.fromMap(e.key, e.value))
         .toList(),
   );
+
+  /// Accepte [passager] sur [trajet] : diminue les places restantes, ajoute
+  /// le passager à la liste et persiste le trajet mis à jour. L'itinéraire
+  /// principal (via [Trajet.pointsItineraire]) s'en trouve recalculé côté UI.
+  Future<void> accepterPassager(Trajet trajet, PassagerAccepte passager) {
+    final maj = trajet.copyWith(
+      placesDisponibles: trajet.placesDisponibles - passager.nbPersonnes,
+      passagersAcceptes: [...trajet.passagersAcceptes, passager],
+    );
+    return _firebaseService.majTrajet(trajet.id, maj.toMap());
+  }
 }

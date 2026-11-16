@@ -6,12 +6,13 @@ import 'package:latlong2/latlong.dart';
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
 import '../../../domain/models/correspondance.dart';
+import '../../../domain/models/lieu.dart';
 import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 import '../../../domain/services/matching_service.dart';
 
-/// Une correspondance enrichie du tracé de son itinéraire (départ du chauffeur
-/// → ramassage → dépose → arrivée), prête à dessiner sur la carte.
+/// Une correspondance enrichie du tracé de son itinéraire (route principale du
+/// chauffeur + ce passager inséré), prête à dessiner sur la carte.
 class CorrespondanceTracee {
   const CorrespondanceTracee({required this.correspondance, required this.trace});
 
@@ -19,21 +20,27 @@ class CorrespondanceTracee {
   final List<LatLng> trace;
 }
 
-/// Carte du chauffeur : pour un trajet choisi, calcule sa route et les
-/// passagers compatibles (avec leurs itinéraires) à afficher sur la carte.
+/// Carte du chauffeur : pour un trajet choisi, calcule son itinéraire
+/// principal (départ → ramassages/déposes des passagers acceptés → arrivée)
+/// et les passagers encore compatibles à afficher sur la carte.
+///
+/// Accepter un passager recalcule l'itinéraire principal, met à jour les
+/// places restantes et l'heure d'arrivée estimée, et persiste le tout.
 class CarteChauffeurViewModel extends ChangeNotifier {
   CarteChauffeurViewModel({
     required TrajetRepository trajetRepository,
     required this._demandeRepository,
     required MatchingService matchingService,
     required this._itineraire,
-  }) : _matching = matchingService {
+  })  : _trajetRepository = trajetRepository,
+        _matching = matchingService {
     _abonnement = trajetRepository.trajets().listen(
       _surTrajets,
       onError: _surErreurTrajets,
     );
   }
 
+  final TrajetRepository _trajetRepository;
   final DemandeRepository _demandeRepository;
   final MatchingService _matching;
   final CalculItineraire _itineraire;
@@ -54,9 +61,21 @@ class CarteChauffeurViewModel extends ChangeNotifier {
   Trajet? _trajetChoisi;
   Trajet? get trajetChoisi => _trajetChoisi;
 
-  /// Tracé de la route du chauffeur (départ → arrivée), sans passager.
+  /// Passagers déjà acceptés sur le trajet choisi.
+  List<PassagerAccepte> get passagersAcceptes =>
+      _trajetChoisi?.passagersAcceptes ?? const [];
+
+  /// Tracé de l'itinéraire principal du chauffeur (via les passagers acceptés).
   List<LatLng> _routeBase = const [];
   List<LatLng> get routeBase => _routeBase;
+
+  /// Durée totale estimée de l'itinéraire principal, en secondes.
+  int _dureeTotaleSec = 0;
+  int get dureeTotaleSec => _dureeTotaleSec;
+
+  /// Heure d'arrivée estimée (départ + durée totale), null tant qu'inconnue.
+  DateTime? _arriveeEstimee;
+  DateTime? get arriveeEstimee => _arriveeEstimee;
 
   List<CorrespondanceTracee> _correspondances = const [];
   List<CorrespondanceTracee> get correspondances => _correspondances;
@@ -67,12 +86,18 @@ class CarteChauffeurViewModel extends ChangeNotifier {
   bool _chargementCarte = false;
   bool get chargementCarte => _chargementCarte;
 
+  /// Vrai pendant qu'une acceptation est en cours (persistance + recalcul).
+  bool _enTraitement = false;
+  bool get enTraitement => _enTraitement;
+
   String? _erreur;
   String? get erreur => _erreur;
 
   void _surTrajets(List<Trajet> liste) {
     _trajets = liste;
     _chargementTrajets = false;
+    // Si le trajet choisi a été rafraîchi par la bd, on garde la version la
+    // plus récente sans relancer un calcul (le calcul suit l'acceptation).
     notifyListeners();
   }
 
@@ -89,38 +114,38 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Calcule la route du trajet et les itinéraires des passagers compatibles.
+  /// Calcule l'itinéraire principal du trajet et les passagers compatibles.
   Future<void> choisirTrajet(Trajet trajet) async {
     _trajetChoisi = trajet;
     _demandeSelectionnee = null;
     _routeBase = const [];
     _correspondances = const [];
+    _dureeTotaleSec = 0;
+    _arriveeEstimee = null;
     _chargementCarte = true;
     _erreur = null;
     notifyListeners();
     final id = ++_calcul;
     try {
+      final points = trajet.pointsItineraire;
       final demandes = await _demandeRepository.demandes().first;
       final corr = await _matching.pourTrajet(trajet, demandes);
-      final base = _versLatLng(
-        await _itineraire.traceRoute([trajet.depart, trajet.arrivee]),
-      );
+
+      final durees = await _itineraire.dureesSegments(points);
+      final totalSec = durees.fold<int>(0, (s, v) => s + v);
+      final base = _versLatLng(await _itineraire.traceRoute(points));
+
       final tracees = <CorrespondanceTracee>[];
       for (final c in corr) {
         final trace = _versLatLng(
-          await _itineraire.traceRoute([
-            trajet.depart,
-            c.demande.depart,
-            c.demande.arrivee,
-            trajet.arrivee,
-          ]),
+          await _itineraire.traceRoute(_pointsAvecCandidat(trajet, c)),
         );
-        tracees.add(
-          CorrespondanceTracee(correspondance: c, trace: trace),
-        );
+        tracees.add(CorrespondanceTracee(correspondance: c, trace: trace));
       }
       if (_ferme || id != _calcul) return;
       _routeBase = base;
+      _dureeTotaleSec = totalSec;
+      _arriveeEstimee = trajet.dateHeure.add(Duration(seconds: totalSec));
       _correspondances = tracees;
     } catch (e) {
       if (_ferme || id != _calcul) return;
@@ -132,6 +157,51 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     _chargementCarte = false;
     notifyListeners();
   }
+
+  /// Accepte le passager de [correspondance] : persiste, puis recalcule
+  /// l'itinéraire principal, les places et l'heure d'arrivée.
+  Future<void> accepterDemande(Correspondance correspondance) async {
+    final trajet = _trajetChoisi;
+    if (trajet == null || _enTraitement) return;
+
+    final passager = PassagerAccepte(
+      demandeId: correspondance.demande.id,
+      depart: correspondance.demande.depart,
+      arrivee: correspondance.demande.arrivee,
+      nbPersonnes: correspondance.demande.nbPersonnes,
+    );
+
+    _enTraitement = true;
+    _erreur = null;
+    notifyListeners();
+    try {
+      await _trajetRepository.accepterPassager(trajet, passager);
+      await _demandeRepository.marquerJumelee(passager.demandeId);
+      final maj = trajet.copyWith(
+        placesDisponibles: trajet.placesDisponibles - passager.nbPersonnes,
+        passagersAcceptes: [...trajet.passagersAcceptes, passager],
+      );
+      _enTraitement = false;
+      // Recalcule route principale, ETA et liste compatible (places à jour).
+      await choisirTrajet(maj);
+    } catch (e) {
+      if (_ferme) return;
+      debugPrint('Acceptation : $e');
+      _enTraitement = false;
+      _erreur = 'Impossible d\'accepter ce passager.';
+      notifyListeners();
+    }
+  }
+
+  /// Points du tracé « aperçu » d'un candidat : itinéraire principal actuel
+  /// avec le candidat inséré juste avant l'arrivée.
+  List<Lieu> _pointsAvecCandidat(Trajet trajet, Correspondance c) => [
+    trajet.depart,
+    for (final p in trajet.passagersAcceptes) ...[p.depart, p.arrivee],
+    c.demande.depart,
+    c.demande.arrivee,
+    trajet.arrivee,
+  ];
 
   List<LatLng> _versLatLng(List<({double lat, double lng})> pts) =>
       [for (final p in pts) LatLng(p.lat, p.lng)];

@@ -57,4 +57,13 @@ class FirebaseDbService {
     await nouvelle.set(data);
     return nouvelle.key!;
   }
+
+  /// Met à jour les champs d'un trajet existant (ex. après acceptation d'un
+  /// passager : places restantes et liste des passagers acceptés).
+  Future<void> majTrajet(String id, Map<String, Object?> data) =>
+      _trajets.child(id).update(data);
+
+  /// Met à jour le statut d'une demande (ex. « jumelee » une fois acceptée).
+  Future<void> majStatutDemande(String id, String statut) =>
+      _demandes.child(id).update({'statut': statut});
 }
