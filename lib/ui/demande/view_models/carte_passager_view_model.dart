@@ -5,45 +5,45 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
-import '../../../domain/models/correspondance.dart';
 import '../../../domain/models/demande.dart';
+import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
-import '../../../domain/services/matching_service.dart';
 
-/// Un trajet compatible enrichi de son tracé (départ trajet → ramassage →
-/// dépose → arrivée trajet), prêt à dessiner.
-class TrajetTrace {
-  const TrajetTrace({required this.correspondance, required this.trace});
-
-  final CorrespondanceTrajet correspondance;
-  final List<LatLng> trace;
-}
-
-/// Carte du passager : pour une demande choisie, affiche les trajets de
-/// conducteurs compatibles (route tracée, marqueur coloré, sélection).
+/// Carte du passager : pour une de ses demandes, affiche uniquement sa propre
+/// route. Les trajets des chauffeurs ne sont pas montrés ; c'est seulement
+/// lorsqu'un chauffeur a accepté la demande que son marqueur apparaît, avec
+/// son itinéraire et une estimation de son arrivée au point de ramassage
+/// (suivi). La détection est vivante : dès que le flux des trajets contient
+/// une acceptation pour la demande choisie, la carte se met à jour.
 class CartePassagerViewModel extends ChangeNotifier {
   CartePassagerViewModel({
     required DemandeRepository demandeRepository,
-    required this._trajetRepository,
-    required MatchingService matchingService,
+    required TrajetRepository trajetRepository,
     required this._itineraire,
-  }) : _matching = matchingService {
-    _abonnement = demandeRepository.demandes().listen(
+  }) {
+    _abonnementDemandes = demandeRepository.demandes().listen(
       _surDemandes,
-      onError: _surErreurDemandes,
+      onError: _surErreur,
+    );
+    _abonnementTrajets = trajetRepository.trajets().listen(
+      _surTrajets,
+      onError: _surErreur,
     );
   }
 
-  final TrajetRepository _trajetRepository;
-  final MatchingService _matching;
   final CalculItineraire _itineraire;
-  late final StreamSubscription<List<Demande>> _abonnement;
+  late final StreamSubscription<List<Demande>> _abonnementDemandes;
+  late final StreamSubscription<List<Trajet>> _abonnementTrajets;
 
   bool _ferme = false;
   int _calcul = 0;
+  int _calculSuivi = 0;
 
   List<Demande> _demandes = const [];
+  /// Demandes du passager encore pertinentes (actives ou déjà jumelées).
   List<Demande> get demandes => _demandes;
+
+  List<Trajet> _trajets = const [];
 
   bool _chargementDemandes = true;
   bool get chargementDemandes => _chargementDemandes;
@@ -51,11 +51,27 @@ class CartePassagerViewModel extends ChangeNotifier {
   Demande? _demandeChoisie;
   Demande? get demandeChoisie => _demandeChoisie;
 
-  List<TrajetTrace> _trajets = const [];
-  List<TrajetTrace> get trajets => _trajets;
+  /// Tracé de la route du passager (départ → arrivée).
+  List<LatLng> _traceMoi = const [];
+  List<LatLng> get traceMoi => _traceMoi;
 
-  String? _trajetSelectionne;
-  String? get trajetSelectionne => _trajetSelectionne;
+  /// Trajet du chauffeur qui a accepté la demande choisie, s'il y en a un.
+  Trajet? _chauffeur;
+  Trajet? get chauffeur => _chauffeur;
+
+  /// Itinéraire principal du chauffeur (il passe par le ramassage).
+  List<LatLng> _traceChauffeur = const [];
+  List<LatLng> get traceChauffeur => _traceChauffeur;
+
+  /// Position affichée du chauffeur. Première implémentation : son point de
+  /// départ (le suivi GPS en direct viendra ensuite).
+  LatLng? get positionChauffeur => _chauffeur == null
+      ? null
+      : LatLng(_chauffeur!.depart.lat, _chauffeur!.depart.lng);
+
+  /// Heure estimée d'arrivée du chauffeur au point de ramassage.
+  DateTime? _arriveeChauffeur;
+  DateTime? get arriveeChauffeur => _arriveeChauffeur;
 
   bool _chargementCarte = false;
   bool get chargementCarte => _chargementCarte;
@@ -64,55 +80,107 @@ class CartePassagerViewModel extends ChangeNotifier {
   String? get erreur => _erreur;
 
   void _surDemandes(List<Demande> liste) {
-    // On ne propose que les demandes encore actives.
-    _demandes = liste.where((d) => d.statut == StatutDemande.active).toList();
+    _demandes = liste
+        .where((d) =>
+            d.statut == StatutDemande.active ||
+            d.statut == StatutDemande.jumelee)
+        .toList();
     _chargementDemandes = false;
+    // La demande choisie a pu changer de statut (acceptée) : on la rafraîchit.
+    final id = _demandeChoisie?.id;
+    if (id != null) {
+      for (final d in _demandes) {
+        if (d.id == id) {
+          _demandeChoisie = d;
+          break;
+        }
+      }
+    }
     notifyListeners();
   }
 
-  void _surErreurDemandes(Object _) {
+  void _surTrajets(List<Trajet> liste) {
+    _trajets = liste;
+    // Si une acceptation vient d'arriver pour la demande choisie, on met la
+    // carte à jour sans que l'utilisateur ait à refaire son choix.
+    final avant = _chauffeur?.id;
+    final apres = _trouverChauffeur()?.id;
+    if (avant != apres && _demandeChoisie != null) {
+      _calculerSuivi();
+    }
+    notifyListeners();
+  }
+
+  void _surErreur(Object _) {
     _chargementDemandes = false;
-    _erreur = 'Impossible de charger les demandes.';
+    _erreur = 'Impossible de charger les données.';
     notifyListeners();
   }
 
-  void selectionnerTrajet(String? id) {
-    _trajetSelectionne = id;
-    notifyListeners();
+  /// Le trajet (s'il existe) dont la liste des passagers acceptés contient la
+  /// demande choisie.
+  Trajet? _trouverChauffeur() {
+    final d = _demandeChoisie;
+    if (d == null) return null;
+    for (final t in _trajets) {
+      for (final p in t.passagersAcceptes) {
+        if (p.demandeId == d.id) return t;
+      }
+    }
+    return null;
   }
 
+  /// Choisit une demande : trace sa route, puis cherche un chauffeur accepté.
   Future<void> choisirDemande(Demande demande) async {
     _demandeChoisie = demande;
-    _trajetSelectionne = null;
-    _trajets = const [];
+    _traceMoi = const [];
+    _chauffeur = null;
+    _traceChauffeur = const [];
+    _arriveeChauffeur = null;
     _chargementCarte = true;
     _erreur = null;
     notifyListeners();
     final id = ++_calcul;
     try {
-      final trajets = await _trajetRepository.trajets().first;
-      final corr = await _matching.pourDemande(demande, trajets);
-      final tracees = <TrajetTrace>[];
-      for (final c in corr) {
-        final trace = _versLatLng(
-          await _itineraire.traceRoute([
-            c.trajet.depart,
-            demande.depart,
-            demande.arrivee,
-            c.trajet.arrivee,
-          ]),
-        );
-        tracees.add(TrajetTrace(correspondance: c, trace: trace));
-      }
+      final trace = _versLatLng(
+        await _itineraire.traceRoute([demande.depart, demande.arrivee]),
+      );
       if (_ferme || id != _calcul) return;
-      _trajets = tracees;
+      _traceMoi = trace;
     } catch (e) {
       if (_ferme || id != _calcul) return;
       debugPrint('Carte passager : $e');
-      _erreur = 'Impossible de calculer les itinéraires.';
+      _erreur = 'Impossible de tracer ta route.';
     }
     if (_ferme || id != _calcul) return;
     _chargementCarte = false;
+    notifyListeners();
+    await _calculerSuivi();
+  }
+
+  /// Si un chauffeur a accepté, calcule son itinéraire et son heure estimée
+  /// au point de ramassage.
+  Future<void> _calculerSuivi() async {
+    final d = _demandeChoisie;
+    final t = _trouverChauffeur();
+    _chauffeur = t;
+    _traceChauffeur = const [];
+    _arriveeChauffeur = null;
+    notifyListeners();
+    if (d == null || t == null) return;
+    final id = ++_calculSuivi;
+    try {
+      final trace = _versLatLng(await _itineraire.traceRoute(t.pointsItineraire));
+      final durees = await _itineraire.dureesSegments([t.depart, d.depart]);
+      if (_ferme || id != _calculSuivi) return;
+      _traceChauffeur = trace;
+      final sec = durees.fold<int>(0, (s, v) => s + v);
+      _arriveeChauffeur = t.dateHeure.add(Duration(seconds: sec));
+    } catch (e) {
+      if (_ferme || id != _calculSuivi) return;
+      debugPrint('Suivi chauffeur : $e');
+    }
+    if (_ferme || id != _calculSuivi) return;
     notifyListeners();
   }
 
@@ -122,7 +190,8 @@ class CartePassagerViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _ferme = true;
-    _abonnement.cancel();
+    _abonnementDemandes.cancel();
+    _abonnementTrajets.cancel();
     super.dispose();
   }
 }

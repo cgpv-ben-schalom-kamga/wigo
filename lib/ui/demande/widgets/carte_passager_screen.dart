@@ -5,29 +5,30 @@ import 'package:provider/provider.dart';
 
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
-import '../../../domain/models/correspondance.dart';
+import '../../../domain/models/demande.dart';
 import '../../../domain/services/calcul_itineraire.dart';
-import '../../../domain/services/matching_service.dart';
 import '../../core/themes/app_theme.dart';
+import '../../core/widgets/carte_wigo.dart';
 import '../view_models/carte_passager_view_model.dart';
 
-/// Carte du passager : on choisit une de ses demandes, la carte affiche les
-/// trajets de conducteurs compatibles. Chaque trajet a un marqueur coloré
-/// (détour) à son point de départ et un itinéraire gris ; le sélectionner
-/// l'allume dans sa couleur. Un marqueur bleu marque le point de ramassage
-/// du passager.
-class CartePassagerScreen extends StatefulWidget {
-  const CartePassagerScreen({super.key});
+/// Vue passager de l'onglet Carte (embarquée dans [CarteScreen]).
+///
+/// Le passager choisit une de ses demandes et voit uniquement sa propre route.
+/// Dès qu'un chauffeur l'accepte, le marqueur du chauffeur et son itinéraire
+/// apparaissent, avec l'heure estimée au point de ramassage ; toucher le
+/// marqueur ouvre une bulle, et une carte de suivi en bas propose d'appeler.
+class CartePassagerView extends StatefulWidget {
+  const CartePassagerView({super.key});
 
   @override
-  State<CartePassagerScreen> createState() => _CartePassagerScreenState();
+  State<CartePassagerView> createState() => _CartePassagerViewState();
 }
 
-class _CartePassagerScreenState extends State<CartePassagerScreen> {
+class _CartePassagerViewState extends State<CartePassagerView> {
   late final CartePassagerViewModel _vm;
-
-  static const _token = String.fromEnvironment('MAPBOX_TOKEN');
-  static const _victoriaville = LatLng(46.0553, -71.9568);
+  final _carteCtrl = MapController();
+  int _dernierRecadrage = -1;
+  bool _bulleChauffeur = false;
 
   @override
   void initState() {
@@ -35,171 +36,421 @@ class _CartePassagerScreenState extends State<CartePassagerScreen> {
     _vm = CartePassagerViewModel(
       demandeRepository: context.read<DemandeRepository>(),
       trajetRepository: context.read<TrajetRepository>(),
-      matchingService: context.read<MatchingService>(),
       itineraire: context.read<CalculItineraire>(),
     );
+    _vm.addListener(_recadrer);
   }
 
   @override
   void dispose() {
+    _vm.removeListener(_recadrer);
     _vm.dispose();
+    _carteCtrl.dispose();
     super.dispose();
   }
 
-  Color _couleur(CouleurDetour c) => switch (c) {
-    CouleurDetour.vert => WigoCouleurs.vert,
-    CouleurDetour.orange => WigoCouleurs.orange,
-    CouleurDetour.rouge => Colors.red,
-  };
+  /// Cadre la route du passager ; si un chauffeur est là, l'inclut aussi.
+  void _recadrer() {
+    final pts = <LatLng>[..._vm.traceMoi];
+    final pos = _vm.positionChauffeur;
+    if (pos != null) pts.add(pos);
+    if (pts.length < 2) return;
+    final signature = Object.hash(pts.length, pts.first, pts.last);
+    if (signature == _dernierRecadrage) return;
+    _dernierRecadrage = signature;
+    try {
+      _carteCtrl.fitCamera(CameraFit.coordinates(
+        coordinates: pts,
+        padding: const EdgeInsets.fromLTRB(40, 90, 40, 160),
+      ));
+    } catch (_) {}
+  }
+
+  String _hhmm(DateTime d) =>
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Trajets compatibles')),
-      body: ListenableBuilder(
-        listenable: _vm,
-        builder: (context, _) => Column(
-          children: [
-            _selecteur(),
-            Expanded(child: _carte()),
-          ],
-        ),
+    return ListenableBuilder(
+      listenable: _vm,
+      builder: (context, _) => Stack(
+        children: [
+          Positioned.fill(child: _carte()),
+          _selecteurDemande(),
+          if (_vm.chauffeur != null) _badgeDirect(),
+          if (_vm.chargementCarte)
+            const Center(child: CircularProgressIndicator()),
+          if (_vm.demandeChoisie == null && !_vm.chargementDemandes)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Choisis une de tes demandes pour voir ta route.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          _carteBas(),
+          if (_vm.erreur != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                color: Colors.black54,
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  _vm.erreur!,
+                  style: const TextStyle(color: Colors.white),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
 
-  Widget _selecteur() {
+  Widget _selecteurDemande() {
     if (_vm.chargementDemandes) {
-      return const Padding(
-        padding: EdgeInsets.all(12),
+      return const Positioned(
+        top: 8,
+        left: 8,
+        right: 8,
         child: LinearProgressIndicator(),
       );
     }
     final ids = _vm.demandes.map((d) => d.id).toSet();
-    final valeur = ids.contains(_vm.demandeChoisie?.id)
-        ? _vm.demandeChoisie!.id
-        : null;
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: DropdownButton<String>(
-        isExpanded: true,
-        value: valeur,
-        hint: const Text('Choisis une de tes demandes'),
-        items: [
-          for (final d in _vm.demandes)
-            DropdownMenuItem(
-              value: d.id,
-              child: Text(
-                '${d.depart.libelle} → ${d.arrivee.libelle}',
-                overflow: TextOverflow.ellipsis,
-              ),
+    final valeur =
+        ids.contains(_vm.demandeChoisie?.id) ? _vm.demandeChoisie!.id : null;
+    return Positioned(
+      top: 8,
+      left: 8,
+      right: 8,
+      child: Card(
+        elevation: 4,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              isExpanded: true,
+              value: valeur,
+              hint: const Text('Choisis une de tes demandes'),
+              items: [
+                for (final d in _vm.demandes)
+                  DropdownMenuItem(
+                    value: d.id,
+                    child: Text(
+                      '${d.depart.libelle} → ${d.arrivee.libelle}',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+              ],
+              onChanged: (id) {
+                if (id == null) return;
+                _bulleChauffeur = false;
+                _vm.choisirDemande(_vm.demandes.firstWhere((d) => d.id == id));
+              },
             ),
-        ],
-        onChanged: (id) {
-          if (id == null) return;
-          final d = _vm.demandes.firstWhere((d) => d.id == id);
-          _vm.choisirDemande(d);
-        },
+          ),
+        ),
       ),
     );
   }
 
-  Widget _carte() {
-    final sel = _vm.trajetSelectionne;
-    final polylignes = <Polyline>[];
-    Polyline? selectionnee;
-    final marqueurs = <Marker>[];
-
-    // Marqueur du point de ramassage du passager (sa demande).
-    final dChoisie = _vm.demandeChoisie;
-    if (dChoisie != null) {
-      marqueurs.add(
-        Marker(
-          point: LatLng(dChoisie.depart.lat, dChoisie.depart.lng),
-          width: 44,
-          height: 44,
-          child: const Icon(Icons.person_pin_circle, color: Colors.blue, size: 40),
-        ),
-      );
-    }
-
-    for (final tt in _vm.trajets) {
-      final t = tt.correspondance.trajet;
-      final estSel = t.id == sel;
-      final couleur = _couleur(tt.correspondance.couleur);
-      final ligne = Polyline(
-        points: tt.trace,
-        color: estSel ? couleur : Colors.grey.shade500,
-        strokeWidth: estSel ? 6 : 3,
-      );
-      if (estSel) {
-        selectionnee = ligne;
-      } else {
-        polylignes.add(ligne);
-      }
-      marqueurs.add(
-        Marker(
-          point: LatLng(t.depart.lat, t.depart.lng),
-          width: 46,
-          height: 46,
-          child: GestureDetector(
-            onTap: () => _vm.selectionnerTrajet(estSel ? null : t.id),
-            child: Icon(
-              Icons.directions_car,
-              color: couleur,
-              size: estSel ? 42 : 34,
-            ),
-          ),
-        ),
-      );
-    }
-    if (selectionnee != null) polylignes.add(selectionnee);
-
-    return Stack(
-      children: [
-        FlutterMap(
-          options: const MapOptions(
-            initialCenter: _victoriaville,
-            initialZoom: 11,
-          ),
+  Widget _badgeDirect() => Positioned(
+    top: 66,
+    left: 8,
+    child: Material(
+      elevation: 3,
+      borderRadius: BorderRadius.circular(999),
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            TileLayer(
-              urlTemplate:
-                  'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token=$_token',
-              userAgentPackageName: 'com.wigo.wigo',
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: WigoCouleurs.vert,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: WigoCouleurs.vert.withValues(alpha: .35),
+                    spreadRadius: 3,
+                  ),
+                ],
+              ),
             ),
-            PolylineLayer(polylines: polylignes),
-            MarkerLayer(markers: marqueurs),
+            const SizedBox(width: 8),
+            const Text(
+              'En direct',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF15823F),
+              ),
+            ),
           ],
         ),
-        if (_vm.chargementCarte)
-          const Center(child: CircularProgressIndicator()),
-        if (_vm.demandeChoisie == null && !_vm.chargementDemandes)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'Choisis une demande pour voir les trajets compatibles.',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ),
-        if (_vm.erreur != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
+      ),
+    ),
+  );
+
+  Widget _carte() {
+    final d = _vm.demandeChoisie;
+    final polylignes = <Polyline>[];
+    final marqueurs = <Marker>[];
+
+    // Itinéraire du chauffeur dessous (bleu fin), route du passager dessus.
+    if (_vm.traceChauffeur.length >= 2) {
+      polylignes.add(Polyline(
+        points: _vm.traceChauffeur,
+        color: WigoCouleurs.bleu.withValues(alpha: .55),
+        strokeWidth: 4,
+      ));
+    }
+    if (_vm.traceMoi.length >= 2) {
+      polylignes.add(Polyline(
+        points: _vm.traceMoi,
+        color: WigoCouleurs.vert,
+        strokeWidth: 6,
+      ));
+    }
+    if (d != null) {
+      marqueurs.add(MarqueursWigo.depart(LatLng(d.depart.lat, d.depart.lng)));
+      marqueurs.add(MarqueursWigo.arrivee(LatLng(d.arrivee.lat, d.arrivee.lng)));
+    }
+
+    final pos = _vm.positionChauffeur;
+    if (pos != null) {
+      marqueurs.add(
+        Marker(
+          point: pos,
+          width: 44,
+          height: 44,
+          child: GestureDetector(
+            onTap: () => setState(() => _bulleChauffeur = !_bulleChauffeur),
             child: Container(
-              color: Colors.black54,
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                _vm.erreur!,
-                style: const TextStyle(color: Colors.white),
-                textAlign: TextAlign.center,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: WigoCouleurs.bleu, width: 2.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: WigoCouleurs.bleu.withValues(alpha: .25),
+                    spreadRadius: 6,
+                  ),
+                ],
               ),
+              child: const Icon(Icons.directions_car,
+                  color: WigoCouleurs.bleu, size: 22),
             ),
           ),
-      ],
+        ),
+      );
+      if (_bulleChauffeur) marqueurs.add(_bulle(pos));
+    }
+
+    return CarteWigo(
+      controller: _carteCtrl,
+      polylignes: polylignes,
+      marqueurs: marqueurs,
+      onTap: () {
+        if (_bulleChauffeur) setState(() => _bulleChauffeur = false);
+      },
+    );
+  }
+
+  /// Bulle ancrée au-dessus du marqueur du chauffeur.
+  Marker _bulle(LatLng pos) {
+    final t = _vm.chauffeur!;
+    final eta = _vm.arriveeChauffeur;
+    return Marker(
+      point: pos,
+      width: 230,
+      height: 120,
+      // topCenter : le widget entier est placé au-dessus du point.
+      alignment: Alignment.topCenter,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: Material(
+          elevation: 8,
+          borderRadius: BorderRadius.circular(14),
+          color: Colors.white,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ton chauffeur · ${t.placesDisponibles} place(s) restante(s)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${t.depart.libelle} → ${t.arrivee.libelle}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
+                ),
+                Text(
+                  eta == null
+                      ? 'Arrivée au ramassage : calcul…'
+                      : 'Au ramassage vers ${_hhmm(eta)}',
+                  style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
+                ),
+              ],
+            ),
+          ),
+        ),
+        ),
+      ),
+    );
+  }
+
+  /// Carte du bas : en attente d'un chauffeur, ou suivi du chauffeur accepté.
+  Widget _carteBas() {
+    final d = _vm.demandeChoisie;
+    if (d == null) return const SizedBox.shrink();
+    final t = _vm.chauffeur;
+    final eta = _vm.arriveeChauffeur;
+
+    return Positioned(
+      left: 8,
+      right: 8,
+      bottom: 8,
+      child: Card(
+        elevation: 8,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: t == null
+              ? Row(
+                  children: [
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        d.statut == StatutDemande.jumelee
+                            ? 'Demande jumelée — chargement du chauffeur…'
+                            : 'En attente d\'un chauffeur. Tu verras son '
+                                'marqueur ici dès qu\'il t\'accepte.',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        const CircleAvatar(
+                          radius: 22,
+                          backgroundColor: Color(0xFFE6F0FB),
+                          child: Icon(Icons.directions_car,
+                              color: WigoCouleurs.bleu),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Ton chauffeur arrive vers toi',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${t.depart.libelle} → ${t.arrivee.libelle}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade700,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          children: [
+                            Text(
+                              eta == null ? '…' : _hhmm(eta),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: WigoCouleurs.bleu,
+                              ),
+                            ),
+                            const Text(
+                              'ramassage',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Color(0xFF8A97A8),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _message(),
+                            icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                            label: const Text('Message'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => _appeler(),
+                            icon: const Icon(Icons.call, size: 18),
+                            label: const Text('Appeler'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  void _appeler() {
+    // Le numéro du chauffeur n'est pas encore au modèle : url_launcher (tel:)
+    // sera branché quand il y sera.
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Appel du chauffeur — à venir')),
+    );
+  }
+
+  void _message() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Messagerie — à venir')),
     );
   }
 }
