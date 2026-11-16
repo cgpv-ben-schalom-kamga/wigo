@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../data/repositories/demande_repository.dart';
+import '../../../data/repositories/suivi_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
 import '../../../domain/models/demande.dart';
 import '../../../domain/models/trajet.dart';
@@ -20,7 +21,8 @@ class CartePassagerViewModel extends ChangeNotifier {
     required DemandeRepository demandeRepository,
     required TrajetRepository trajetRepository,
     required this._itineraire,
-  }) {
+    required this._suiviRepository,
+  }) : _trajetRepository = trajetRepository {
     _abonnementDemandes = demandeRepository.demandes().listen(
       _surDemandes,
       onError: _surErreur,
@@ -32,8 +34,21 @@ class CartePassagerViewModel extends ChangeNotifier {
   }
 
   final CalculItineraire _itineraire;
+  final SuiviRepository _suiviRepository;
+  final TrajetRepository _trajetRepository;
   late final StreamSubscription<List<Demande>> _abonnementDemandes;
   late final StreamSubscription<List<Trajet>> _abonnementTrajets;
+
+  /// Écoute de la position publique du chauffeur accepté (null sinon).
+  StreamSubscription<PositionChauffeur?>? _abonnementPosition;
+  PositionChauffeur? _positionLive;
+
+  /// Lien de suivi déjà créé pour la demande choisie (null tant qu'aucun).
+  String? _lienSuivi;
+  String? get lienSuivi => _lienSuivi;
+
+  bool _creationLien = false;
+  bool get creationLien => _creationLien;
 
   bool _ferme = false;
   int _calcul = 0;
@@ -63,11 +78,17 @@ class CartePassagerViewModel extends ChangeNotifier {
   List<LatLng> _traceChauffeur = const [];
   List<LatLng> get traceChauffeur => _traceChauffeur;
 
-  /// Position affichée du chauffeur. Première implémentation : son point de
-  /// départ (le suivi GPS en direct viendra ensuite).
-  LatLng? get positionChauffeur => _chauffeur == null
-      ? null
-      : LatLng(_chauffeur!.depart.lat, _chauffeur!.depart.lng);
+  /// Position affichée du chauffeur : sa position GPS en direct dès qu'il a
+  /// démarré le trajet ; avant, son point de départ.
+  LatLng? get positionChauffeur {
+    final live = _positionLive;
+    if (live != null) return LatLng(live.lat, live.lng);
+    final t = _chauffeur;
+    return t == null ? null : LatLng(t.depart.lat, t.depart.lng);
+  }
+
+  /// Vrai quand le chauffeur a démarré et publie sa position.
+  bool get suiviEnDirect => _positionLive != null && (_chauffeur?.enCours ?? false);
 
   /// Heure estimée d'arrivée du chauffeur au point de ramassage.
   DateTime? _arriveeChauffeur;
@@ -104,9 +125,13 @@ class CartePassagerViewModel extends ChangeNotifier {
     // Si une acceptation vient d'arriver pour la demande choisie, on met la
     // carte à jour sans que l'utilisateur ait à refaire son choix.
     final avant = _chauffeur?.id;
-    final apres = _trouverChauffeur()?.id;
-    if (avant != apres && _demandeChoisie != null) {
+    final nouveau = _trouverChauffeur();
+    if (avant != nouveau?.id && _demandeChoisie != null) {
       _calculerSuivi();
+    } else if (nouveau != null) {
+      // Même chauffeur : on garde sa version la plus récente (statut en
+      // cours / terminé, places, etc.).
+      _chauffeur = nouveau;
     }
     notifyListeners();
   }
@@ -134,6 +159,7 @@ class CartePassagerViewModel extends ChangeNotifier {
   Future<void> choisirDemande(Demande demande) async {
     _demandeChoisie = demande;
     _traceMoi = const [];
+    _lienSuivi = null;
     _chauffeur = null;
     _traceChauffeur = const [];
     _arriveeChauffeur = null;
@@ -166,6 +192,7 @@ class CartePassagerViewModel extends ChangeNotifier {
     _chauffeur = t;
     _traceChauffeur = const [];
     _arriveeChauffeur = null;
+    _ecouterPosition(t?.id);
     notifyListeners();
     if (d == null || t == null) return;
     final id = ++_calculSuivi;
@@ -184,12 +211,61 @@ class CartePassagerViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// (Ré)abonne l'écoute de la position publique du chauffeur [trajetId].
+  void _ecouterPosition(String? trajetId) {
+    _abonnementPosition?.cancel();
+    _abonnementPosition = null;
+    _positionLive = null;
+    if (trajetId == null) return;
+    _abonnementPosition = _trajetRepository.position(trajetId).listen((p) {
+      if (_ferme) return;
+      _positionLive = p;
+      notifyListeners();
+    });
+  }
+
+  /// Crée (une seule fois par demande) le lien de suivi à partager à un tiers
+  /// et le retourne. Le lien ne couvre que le tronçon ramassage → dépose du
+  /// passager ; il devient actif quand le chauffeur démarre et expire 15 min
+  /// après la fin du trajet (logique côté page publique).
+  Future<String?> creerLienSuivi() async {
+    final d = _demandeChoisie;
+    final t = _chauffeur;
+    if (d == null || t == null) return null;
+    if (_lienSuivi != null) return _lienSuivi;
+    _creationLien = true;
+    notifyListeners();
+    try {
+      // Tracé du tronçon : réutilise la route déjà calculée si elle existe.
+      final trace = _traceMoi.isNotEmpty
+          ? [for (final p in _traceMoi) (lat: p.latitude, lng: p.longitude)]
+          : await _itineraire.traceRoute([d.depart, d.arrivee]);
+      _lienSuivi = await _suiviRepository.creer(
+        demandeId: d.id,
+        trajetId: t.id,
+        ramassage: d.depart,
+        depose: d.arrivee,
+        trace: trace,
+        // Pas encore de profil chauffeur au modèle : valeurs publiques neutres.
+        chauffeurPrenom: 'Chauffeur Wigo',
+        chauffeurVehicule: 'Véhicule non renseigné',
+      );
+    } catch (e) {
+      debugPrint('Lien suivi : $e');
+      _erreur = 'Impossible de créer le lien de suivi.';
+    }
+    _creationLien = false;
+    notifyListeners();
+    return _lienSuivi;
+  }
+
   List<LatLng> _versLatLng(List<({double lat, double lng})> pts) =>
       [for (final p in pts) LatLng(p.lat, p.lng)];
 
   @override
   void dispose() {
     _ferme = true;
+    _abonnementPosition?.cancel();
     _abonnementDemandes.cancel();
     _abonnementTrajets.cancel();
     super.dispose();

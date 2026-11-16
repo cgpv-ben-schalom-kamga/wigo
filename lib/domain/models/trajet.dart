@@ -33,6 +33,34 @@ class PassagerAccepte {
   );
 }
 
+/// Cycle de vie d'un trajet. Le suivi en direct et le lien partageable ne
+/// fonctionnent qu'en « enCours » (démarrer = consentement du chauffeur au
+/// suivi) ; après « termine », le lien reste lisible 15 minutes.
+enum StatutTrajet { planifie, enCours, termine }
+
+/// Dernière position publiée par le chauffeur pendant un trajet en cours.
+///
+/// Stockée dans un nœud séparé (`positions/{trajetId}`), lisible publiquement
+/// par la page de suivi, et qui ne contient jamais les adresses du trajet.
+class PositionChauffeur {
+  final double lat;
+  final double lng;
+  final DateTime majLe;
+
+  const PositionChauffeur({
+    required this.lat,
+    required this.lng,
+    required this.majLe,
+  });
+
+  factory PositionChauffeur.fromMap(Map<Object?, Object?> map) =>
+      PositionChauffeur(
+        lat: (map['lat'] as num).toDouble(),
+        lng: (map['lng'] as num).toDouble(),
+        majLe: DateTime.parse(map['majLe'] as String),
+      );
+}
+
 class Trajet {
   final String id;
   final Lieu depart;
@@ -46,6 +74,13 @@ class Trajet {
   /// principal : chaque acceptation ajoute un ramassage et une dépose.
   final List<PassagerAccepte> passagersAcceptes;
 
+  /// Statut du trajet (planifié par défaut).
+  final StatutTrajet statut;
+
+  /// Début réel (bouton Démarrer) et fin réelle (bouton Terminer).
+  final DateTime? debutLe;
+  final DateTime? finLe;
+
   /// Constructeur
   const Trajet({
     required this.id,
@@ -54,7 +89,13 @@ class Trajet {
     required this.dateHeure,
     required this.placesDisponibles,
     this.passagersAcceptes = const [],
+    this.statut = StatutTrajet.planifie,
+    this.debutLe,
+    this.finLe,
   });
+
+  bool get enCours => statut == StatutTrajet.enCours;
+  bool get termine => statut == StatutTrajet.termine;
 
   /// Points de l'itinéraire principal, dans l'ordre : départ du conducteur,
   /// puis pour chaque passager accepté son ramassage et sa dépose, puis
@@ -72,6 +113,9 @@ class Trajet {
   Trajet copyWith({
     int? placesDisponibles,
     List<PassagerAccepte>? passagersAcceptes,
+    StatutTrajet? statut,
+    DateTime? debutLe,
+    DateTime? finLe,
   }) => Trajet(
     id: id,
     depart: depart,
@@ -79,6 +123,9 @@ class Trajet {
     dateHeure: dateHeure,
     placesDisponibles: placesDisponibles ?? this.placesDisponibles,
     passagersAcceptes: passagersAcceptes ?? this.passagersAcceptes,
+    statut: statut ?? this.statut,
+    debutLe: debutLe ?? this.debutLe,
+    finLe: finLe ?? this.finLe,
   );
 
   /// Transformer les objects en données brut (json) avant
@@ -89,6 +136,9 @@ class Trajet {
     'dateHeure': dateHeure.toIso8601String(),
     'placesDisponibles': placesDisponibles,
     'passagersAcceptes': [for (final p in passagersAcceptes) p.toMap()],
+    'statut': statut.name,
+    'debutLe': debutLe?.toIso8601String(),
+    'finLe': finLe?.toIso8601String(),
   };
 
   ///Transforme les données brut (json) en objet
@@ -100,6 +150,14 @@ class Trajet {
     dateHeure: DateTime.parse(map['dateHeure'] as String),
     placesDisponibles: (map['placesDisponibles'] as num).toInt(),
     passagersAcceptes: _lirePassagers(map['passagersAcceptes']),
+    // Anciens trajets sans statut : planifié.
+    statut: map['statut'] is String
+        ? StatutTrajet.values.byName(map['statut'] as String)
+        : StatutTrajet.planifie,
+    debutLe: map['debutLe'] is String
+        ? DateTime.parse(map['debutLe'] as String)
+        : null,
+    finLe: map['finLe'] is String ? DateTime.parse(map['finLe'] as String) : null,
   );
 
   /// Firebase peut renvoyer une liste soit comme `List`, soit comme `Map`

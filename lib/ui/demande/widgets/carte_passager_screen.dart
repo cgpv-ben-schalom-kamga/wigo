@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/repositories/demande_repository.dart';
+import '../../../data/repositories/suivi_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
 import '../../../domain/models/demande.dart';
 import '../../../domain/services/calcul_itineraire.dart';
@@ -37,6 +39,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
       demandeRepository: context.read<DemandeRepository>(),
       trajetRepository: context.read<TrajetRepository>(),
       itineraire: context.read<CalculItineraire>(),
+      suiviRepository: context.read<SuiviRepository>(),
     );
     _vm.addListener(_recadrer);
   }
@@ -77,7 +80,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
         children: [
           Positioned.fill(child: _carte()),
           _selecteurDemande(),
-          if (_vm.chauffeur != null) _badgeDirect(),
+          if (_vm.suiviEnDirect) _badgeDirect(),
           if (_vm.chargementCarte)
             const Center(child: CircularProgressIndicator()),
           if (_vm.demandeChoisie == null && !_vm.chargementDemandes)
@@ -370,9 +373,13 @@ class _CartePassagerViewState extends State<CartePassagerView> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Ton chauffeur arrive vers toi',
-                                style: TextStyle(
+                              Text(
+                                t.termine
+                                    ? 'Trajet terminé'
+                                    : t.enCours
+                                        ? 'Ton chauffeur est en route'
+                                        : 'Chauffeur trouvé · en attente du départ',
+                                style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -433,9 +440,71 @@ class _CartePassagerViewState extends State<CartePassagerView> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: TextButton.icon(
+                        onPressed: _vm.creationLien ? null : _partager,
+                        icon: _vm.creationLien
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.share, size: 18),
+                        label: const Text('Partager le suivi à un proche'),
+                      ),
+                    ),
                   ],
                 ),
         ),
+      ),
+    );
+  }
+
+  /// Crée (ou réutilise) le lien de suivi et l'affiche avec un bouton Copier.
+  Future<void> _partager() async {
+    final lien = await _vm.creerLienSuivi();
+    if (!mounted || lien == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Lien de suivi'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Ce lien montre à un proche ton tronçon (ramassage → dépose) et '
+              'la position du chauffeur une fois le trajet démarré. Il expire '
+              '15 minutes après la fin du trajet.',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            SelectableText(
+              lien,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Fermer'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: lien));
+              if (!ctx.mounted || !mounted) return;
+              Navigator.of(ctx).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Lien copié.')),
+              );
+            },
+            icon: const Icon(Icons.copy, size: 18),
+            label: const Text('Copier'),
+          ),
+        ],
       ),
     );
   }

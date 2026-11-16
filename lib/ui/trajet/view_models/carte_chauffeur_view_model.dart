@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
+import '../../../data/services/localisation_service.dart';
 import '../../../domain/models/correspondance.dart';
 import '../../../domain/models/lieu.dart';
 import '../../../domain/models/trajet.dart';
@@ -32,6 +33,7 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     required this._demandeRepository,
     required MatchingService matchingService,
     required this._itineraire,
+    required this._localisation,
   })  : _trajetRepository = trajetRepository,
         _matching = matchingService {
     _abonnement = trajetRepository.trajets().listen(
@@ -44,7 +46,14 @@ class CarteChauffeurViewModel extends ChangeNotifier {
   final DemandeRepository _demandeRepository;
   final MatchingService _matching;
   final CalculItineraire _itineraire;
+  final LocalisationService _localisation;
   late final StreamSubscription<List<Trajet>> _abonnement;
+
+  /// Abonnement au GPS pendant un trajet en cours (null sinon).
+  StreamSubscription<({double lat, double lng})>? _gps;
+
+  /// Vrai quand la position est publiée en direct.
+  bool get suiviActif => _gps != null;
 
   bool _ferme = false;
 
@@ -116,6 +125,10 @@ class CarteChauffeurViewModel extends ChangeNotifier {
 
   /// Calcule l'itinéraire principal du trajet et les passagers compatibles.
   Future<void> choisirTrajet(Trajet trajet) async {
+    if (_trajetChoisi?.id != trajet.id) {
+      await _gps?.cancel();
+      _gps = null;
+    }
     _trajetChoisi = trajet;
     _demandeSelectionnee = null;
     _routeBase = const [];
@@ -193,6 +206,68 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     }
   }
 
+  /// Démarre le trajet choisi : statut « en cours » en bd, puis publication
+  /// de la position GPS à chaque déplacement. Appuyer sur Démarrer est le
+  /// consentement du chauffeur au suivi (cahier) ; c'est aussi à partir de là
+  /// que le lien partagé par un passager devient actif.
+  Future<void> demarrerTrajet() async {
+    final trajet = _trajetChoisi;
+    if (trajet == null || trajet.enCours || _enTraitement) return;
+    _enTraitement = true;
+    _erreur = null;
+    notifyListeners();
+    try {
+      // Une première lecture vérifie la permission AVANT d'écrire le statut :
+      // si elle est refusée, le trajet ne passe pas « en cours » sans suivi.
+      final premiere = await _localisation.positionActuelle();
+      await _trajetRepository.demarrer(trajet);
+      await _trajetRepository.publierPosition(
+        trajet.id,
+        premiere.lat,
+        premiere.lng,
+      );
+      _trajetChoisi = trajet.copyWith(
+        statut: StatutTrajet.enCours,
+        debutLe: DateTime.now(),
+      );
+      _gps = _localisation.fluxPositions().listen(
+        (p) => _trajetRepository.publierPosition(trajet.id, p.lat, p.lng),
+        onError: (Object e) {
+          debugPrint('GPS : $e');
+          _erreur = 'Suivi GPS interrompu.';
+          notifyListeners();
+        },
+      );
+    } catch (e) {
+      debugPrint('Démarrer : $e');
+      _erreur = 'Impossible de démarrer le suivi (localisation refusée ?).';
+    }
+    _enTraitement = false;
+    notifyListeners();
+  }
+
+  /// Termine le trajet : coupe le GPS, statut « terminé » + heure de fin.
+  Future<void> terminerTrajet() async {
+    final trajet = _trajetChoisi;
+    if (trajet == null || !trajet.enCours || _enTraitement) return;
+    _enTraitement = true;
+    notifyListeners();
+    await _gps?.cancel();
+    _gps = null;
+    try {
+      await _trajetRepository.terminer(trajet);
+      _trajetChoisi = trajet.copyWith(
+        statut: StatutTrajet.termine,
+        finLe: DateTime.now(),
+      );
+    } catch (e) {
+      debugPrint('Terminer : $e');
+      _erreur = 'Impossible de terminer le trajet.';
+    }
+    _enTraitement = false;
+    notifyListeners();
+  }
+
   /// Points du tracé « aperçu » d'un candidat : itinéraire principal actuel
   /// avec le candidat inséré juste avant l'arrivée.
   List<Lieu> _pointsAvecCandidat(Trajet trajet, Correspondance c) => [
@@ -209,6 +284,7 @@ class CarteChauffeurViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _ferme = true;
+    _gps?.cancel();
     _abonnement.cancel();
     super.dispose();
   }

@@ -13,6 +13,7 @@ import 'data/repositories/lieu_repository.dart';
 import 'data/services/places_service.dart';
 
 import 'data/repositories/demande_repository.dart';
+import 'data/repositories/suivi_repository.dart';
 
 import 'data/services/geocodage_service.dart';
 import 'data/services/localisation_service.dart';
@@ -63,6 +64,9 @@ class WigoApp extends StatelessWidget {
         ),
         Provider(
           create: (context) => DemandeRepository(firebaseService: context.read()),
+        ),
+        Provider(
+          create: (context) => SuiviRepository(firebaseService: context.read()),
         ),
       ],
       child: MaterialApp.router(

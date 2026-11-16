@@ -11,21 +11,7 @@ class LocalisationService {
   /// Demande la permission au moment de l'appel, pas au lancement de l'app.
   /// Lance une [ErreurLocalisation] si la lecture n'est pas possible.
   Future<({double lat, double lng})> positionActuelle() async {
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      throw const ErreurLocalisation(CauseLocalisation.serviceDesactive);
-    }
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    if (permission == LocationPermission.denied) {
-      throw const ErreurLocalisation(CauseLocalisation.permissionRefusee);
-    }
-    if (permission == LocationPermission.deniedForever) {
-      throw const ErreurLocalisation(
-        CauseLocalisation.permissionRefuseeDefinitivement,
-      );
-    }
+    await _verifierPermission();
     try {
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -43,6 +29,38 @@ class LocalisationService {
       }
       throw const ErreurLocalisation(CauseLocalisation.delai);
     }
+  }
+
+  /// Vérifie service + permission (demandée au moment de l'appel). Lance une
+  /// [ErreurLocalisation] si la position n'est pas accessible.
+  Future<void> _verifierPermission() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw const ErreurLocalisation(CauseLocalisation.serviceDesactive);
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied) {
+      throw const ErreurLocalisation(CauseLocalisation.permissionRefusee);
+    }
+    if (permission == LocationPermission.deniedForever) {
+      throw const ErreurLocalisation(
+        CauseLocalisation.permissionRefuseeDefinitivement,
+      );
+    }
+  }
+
+  /// Flux de positions pendant un trajet en cours (suivi en direct). Un
+  /// relevé est émis quand l'appareil a bougé d'au moins 15 m.
+  Stream<({double lat, double lng})> fluxPositions() async* {
+    await _verifierPermission();
+    yield* Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 15,
+      ),
+    ).map((p) => (lat: p.latitude, lng: p.longitude));
   }
 
   /// Distance en mètres entre deux points.

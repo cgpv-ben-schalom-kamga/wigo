@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
+import '../../../data/services/localisation_service.dart';
 import '../../../domain/models/correspondance.dart';
 import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
@@ -41,6 +42,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
       demandeRepository: context.read<DemandeRepository>(),
       matchingService: context.read<MatchingService>(),
       itineraire: context.read<CalculItineraire>(),
+      localisation: context.read<LocalisationService>(),
     );
     _vm.addListener(_recadrer);
   }
@@ -474,9 +476,82 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
                     ],
                   ),
               ],
+              const SizedBox(height: 8),
+              _boutonTrajet(t),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Démarrer (consentement au suivi, publication GPS) / Terminer le trajet.
+  Widget _boutonTrajet(Trajet t) {
+    if (t.termine) {
+      return Row(
+        children: [
+          const Icon(Icons.check_circle, size: 16, color: WigoCouleurs.vert),
+          const SizedBox(width: 6),
+          Text(
+            'Trajet terminé${t.finLe == null ? '' : ' à ${_hhmm(t.finLe!)}'}',
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+        ],
+      );
+    }
+    if (t.enCours) {
+      return Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: WigoCouleurs.vert,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: WigoCouleurs.vert.withValues(alpha: .35),
+                  spreadRadius: 3,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _vm.suiviActif
+                  ? 'En cours · position partagée'
+                  : 'En cours · suivi GPS interrompu',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF15823F),
+              ),
+            ),
+          ),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              foregroundColor: const Color(0xFFC62B2B),
+              side: const BorderSide(color: Color(0xFFE9B4B4)),
+            ),
+            onPressed: _vm.enTraitement ? null : _vm.terminerTrajet,
+            child: const Text('Terminer'),
+          ),
+        ],
+      );
+    }
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: WigoCouleurs.vert,
+          minimumSize: const Size.fromHeight(40),
+        ),
+        onPressed: _vm.enTraitement ? null : _vm.demarrerTrajet,
+        icon: const Icon(Icons.play_arrow, size: 18),
+        label: const Text('Démarrer le trajet'),
       ),
     );
   }

@@ -4,6 +4,14 @@ class FirebaseDbService {
   final DatabaseReference _trajets = FirebaseDatabase.instance.ref('trajets');
   final DatabaseReference _demandes = FirebaseDatabase.instance.ref('demandes');
 
+  /// Position en direct des chauffeurs, par id de trajet. Nœud séparé des
+  /// trajets : lisible publiquement par la page de suivi sans exposer les
+  /// adresses.
+  final DatabaseReference _positions = FirebaseDatabase.instance.ref('positions');
+
+  /// Liens de suivi partageables, par jeton (clé générée par push()).
+  final DatabaseReference _suivis = FirebaseDatabase.instance.ref('suivis');
+
 
   /// Ajoute un trajet dans la base de données.
   ///
@@ -66,4 +74,24 @@ class FirebaseDbService {
   /// Met à jour le statut d'une demande (ex. « jumelee » une fois acceptée).
   Future<void> majStatutDemande(String id, String statut) =>
       _demandes.child(id).update({'statut': statut});
+
+  /// Écrit (ou met à jour) la position publique d'un trajet en cours, ainsi
+  /// que son statut et ses horodatages — tout ce dont la page de suivi a
+  /// besoin, et rien d'autre.
+  Future<void> majPosition(String trajetId, Map<String, Object?> data) =>
+      _positions.child(trajetId).update(data);
+
+  /// Écoute la position publique d'un trajet (null tant qu'il n'y en a pas).
+  Stream<Map<String, Object?>?> ecouterPosition(String trajetId) =>
+      _positions.child(trajetId).onValue.map((event) {
+        final v = event.snapshot.value;
+        return v is Map ? Map<String, Object?>.from(v) : null;
+      });
+
+  /// Crée un lien de suivi et retourne son jeton (la clé Firebase).
+  Future<String> creerSuivi(Map<String, Object?> data) async {
+    final nouveau = _suivis.push();
+    await nouveau.set(data);
+    return nouveau.key!;
+  }
 }
