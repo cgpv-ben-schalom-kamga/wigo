@@ -1,0 +1,154 @@
+:root {
+  --marine: #013668;
+  --bleu: #0162b5;
+  --vert: #1ead57;
+  --orange: #fc7a01;
+  --fond: #f4f6f9;
+  --texte: #15223a;
+  --muet: #64748b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--fond);
+  color: var(--texte);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+a {
+  color: var(--bleu);
+}
+
+.page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.entete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0 18px;
+}
+
+.logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--bleu);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 800;
+}
+
+.marque {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--marine);
+}
+
+.carte {
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 4px 16px rgba(20, 34, 58, 0.07);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+
+.titre {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+
+.sous {
+  color: var(--muet);
+  font-size: 13.5px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: #eef1f6;
+  color: var(--muet);
+}
+
+.badge.direct {
+  background: #e4f6eb;
+  color: #15823f;
+}
+
+.badge.direct .point {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--vert);
+  box-shadow: 0 0 0 4px rgba(30, 173, 87, 0.22);
+}
+
+.badge.fin {
+  background: #e6f0fb;
+  color: var(--bleu);
+}
+
+.badge.expire {
+  background: #fdecec;
+  color: #c62b2b;
+}
+
+.zone-carte {
+  height: 420px;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(20, 34, 58, 0.07);
+  margin-bottom: 14px;
+  background: #e9ecef;
+}
+
+.leaflet-container {
+  height: 100%;
+  width: 100%;
+}
+
+.chauffeur-point {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2.5px solid var(--bleu);
+  box-shadow: 0 0 0 6px rgba(1, 98, 181, 0.22);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+}
+
+.pastille-depart {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--vert);
+  border: 3px solid #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.pied {
+  color: var(--muet);
+  font-size: 12px;
+  text-align: center;
+  padding: 10px 0 24px;
+}

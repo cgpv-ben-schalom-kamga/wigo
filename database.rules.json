@@ -1,0 +1,21 @@
+{
+  "rules": {
+    "trajets":   { ".read": true, ".write": true },
+    "demandes":  { ".read": true, ".write": true },
+
+    "positions": {
+      "$trajetId": {
+        ".read": true,
+        ".write": true
+      }
+    },
+
+    "suivis": {
+      ".read": false,
+      ".write": true,
+      "$token": {
+        ".read": true
+      }
+    }
+  }
+}
