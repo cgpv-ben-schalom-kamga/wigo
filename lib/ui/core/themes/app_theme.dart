@@ -21,6 +21,31 @@ final ThemeData appTheme = ThemeData(
     backgroundColor: WigoCouleurs.marine,
     foregroundColor: Colors.white,
   ),
+  // Barre du bas comme la maquette : fond blanc, onglet actif en bleu.
+  navigationBarTheme: NavigationBarThemeData(
+    backgroundColor: Colors.white,
+    surfaceTintColor: Colors.transparent,
+    indicatorColor: const Color(0xFFE6F0FB),
+    height: 72,
+    iconTheme: WidgetStateProperty.resolveWith(
+      (etats) => IconThemeData(
+        color: etats.contains(WidgetState.selected)
+            ? WigoCouleurs.bleu
+            : const Color(0xFF94A3B8),
+      ),
+    ),
+    labelTextStyle: WidgetStateProperty.resolveWith(
+      (etats) => TextStyle(
+        fontSize: 11,
+        fontWeight: etats.contains(WidgetState.selected)
+            ? FontWeight.w700
+            : FontWeight.w600,
+        color: etats.contains(WidgetState.selected)
+            ? WigoCouleurs.bleu
+            : const Color(0xFF94A3B8),
+      ),
+    ),
+  ),
   filledButtonTheme: FilledButtonThemeData(
     style: FilledButton.styleFrom(
       minimumSize: const Size.fromHeight(48),
