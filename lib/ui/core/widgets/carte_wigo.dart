@@ -35,7 +35,7 @@ class CarteWigo extends StatelessWidget {
       options: MapOptions(
         initialCenter: centreInitial,
         initialZoom: zoomInitial,
-        onTap: onTap == null ? null : (_, __) => onTap!(),
+        onTap: onTap == null ? null : (_, _) => onTap!(),
       ),
       children: [
         TileLayer(

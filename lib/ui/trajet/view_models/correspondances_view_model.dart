@@ -15,13 +15,11 @@ import '../../../domain/services/matching_service.dart';
 /// principal) et la demande passe à « jumelée ».
 class CorrespondancesViewModel extends ChangeNotifier {
   CorrespondancesViewModel({
-    required Trajet trajet,
+    required this._trajet,
     required DemandeRepository demandeRepository,
-    required TrajetRepository trajetRepository,
+    required this._trajetRepository,
     required this._matchingService,
-  })  : _trajet = trajet,
-        _demandeRepository = demandeRepository,
-        _trajetRepository = trajetRepository {
+  }) : _demandeRepository = demandeRepository {
     _abonnement = demandeRepository.demandes().listen(
       _surDemandes,
       onError: _surErreur,

@@ -124,7 +124,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 96),
       itemCount: _viewModel.trajets.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 14),
+      separatorBuilder: (_, _) => const SizedBox(height: 14),
       itemBuilder: (context, i) => _carteTrajet(_viewModel.trajets[i]),
     );
   }
