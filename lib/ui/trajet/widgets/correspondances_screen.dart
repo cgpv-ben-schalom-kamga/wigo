@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/repositories/demande_repository.dart';
+import '../../../data/repositories/trajet_repository.dart';
 import '../../../domain/models/correspondance.dart';
 import '../../../domain/models/trajet.dart';
 import '../../../domain/services/matching_service.dart';
@@ -10,7 +11,8 @@ import '../view_models/correspondances_view_model.dart';
 
 /// Écran du conducteur : les demandes de passagers compatibles avec un de
 /// ses trajets, classées de la meilleure à la moins bonne, avec le code
-/// couleur du détour (vert 0-5 min, orange 6-10, rouge au-delà).
+/// couleur du détour (vert 0-5 min, orange 6-10, rouge au-delà) et un bouton
+/// Accepter sur chaque carte.
 class CorrespondancesScreen extends StatefulWidget {
   const CorrespondancesScreen({super.key, required this.trajet});
 
@@ -29,6 +31,7 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
     _viewModel = CorrespondancesViewModel(
       trajet: widget.trajet,
       demandeRepository: context.read<DemandeRepository>(),
+      trajetRepository: context.read<TrajetRepository>(),
       matchingService: context.read<MatchingService>(),
     );
   }
@@ -39,48 +42,75 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
     super.dispose();
   }
 
-  /// « 08:05 ».
   String _hhmm(DateTime d) =>
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   Color _couleur(CouleurDetour c) => switch (c) {
     CouleurDetour.vert => WigoCouleurs.vert,
     CouleurDetour.orange => WigoCouleurs.orange,
-    CouleurDetour.rouge => Colors.red,
+    CouleurDetour.rouge => const Color(0xFFE23B3B),
   };
 
-  Widget _pastille(Color couleur, {double taille = 14}) => Container(
+  Widget _pastille(Color couleur, {double taille = 10}) => Container(
     width: taille,
     height: taille,
     decoration: BoxDecoration(color: couleur, shape: BoxShape.circle),
   );
 
-  /// Rappel du trajet en tête de liste.
-  Widget _enTete(Trajet t) => Card(
-    color: WigoCouleurs.marine,
-    child: ListTile(
-      leading: const Icon(Icons.directions_car, color: Colors.white),
-      title: Text(
-        '${t.depart.libelle} → ${t.arrivee.libelle}',
-        style: const TextStyle(color: Colors.white),
+  /// Rappel du trajet en tête de liste (carte marine).
+  Widget _enTete(Trajet t) {
+    final acceptes = t.passagersAcceptes.length;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        color: WigoCouleurs.marine,
+        borderRadius: BorderRadius.circular(18),
       ),
-      subtitle: Text(
-        'Départ à ${_hhmm(t.dateHeure)} · ${t.placesDisponibles} places',
-        style: const TextStyle(color: Colors.white70),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'TON TRAJET',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF7FB0DE),
+              letterSpacing: .6,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${t.depart.libelle} → ${t.arrivee.libelle}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'Départ ${_hhmm(t.dateHeure)} · ${t.placesDisponibles} place(s)'
+            '${acceptes > 0 ? ' · $acceptes accepté(s)' : ''}',
+            style: const TextStyle(
+              color: Color(0xFFAFCBE8),
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 
-  /// Légende du code couleur.
   Widget _legende() => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Wrap(
-      spacing: 16,
-      runSpacing: 4,
+    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+    child: Row(
       children: [
-        _itemLegende(WigoCouleurs.vert, 'détour ≤ 5 min'),
-        _itemLegende(WigoCouleurs.orange, '6 à 10 min'),
-        _itemLegende(Colors.red, '> 10 min'),
+        _itemLegende(WigoCouleurs.vert, '≤ 5 min'),
+        const SizedBox(width: 16),
+        _itemLegende(WigoCouleurs.orange, '6–10 min'),
+        const SizedBox(width: 16),
+        _itemLegende(const Color(0xFFE23B3B), '> 10 min'),
       ],
     ),
   );
@@ -88,23 +118,80 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
   Widget _itemLegende(Color c, String texte) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      _pastille(c, taille: 10),
+      _pastille(c),
       const SizedBox(width: 6),
-      Text(texte, style: Theme.of(context).textTheme.bodySmall),
+      Text(
+        texte,
+        style: const TextStyle(
+          fontSize: 11.5,
+          color: Color(0xFF64748B),
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     ],
   );
 
   Widget _carte(Correspondance c) {
     final d = c.demande;
-    return Card(
-      child: ListTile(
-        leading: _pastille(_couleur(c.couleur)),
-        title: Text('${d.depart.libelle} → ${d.arrivee.libelle}'),
-        subtitle: Text(
-          'Ramassage ~${_hhmm(c.ramassageEstime)} · '
-          'Détour +${c.detourMin} min · Écart ${c.ecartMin} min',
-        ),
-        trailing: Text('${d.nbPersonnes} pers.'),
+    final couleur = _couleur(c.couleur);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 3)),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.fromLTRB(0, 14, 14, 14),
+      child: Row(
+        children: [
+          // Bande colorée à gauche (couleur du détour).
+          Container(width: 4, height: 56, color: couleur),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${d.depart.libelle} → ${d.arrivee.libelle}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 5),
+                RichText(
+                  text: TextSpan(
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF64748B),
+                      fontWeight: FontWeight.w600,
+                      height: 1.5,
+                    ),
+                    children: [
+                      TextSpan(text: 'Ramassage ~${_hhmm(c.ramassageEstime)} · détour '),
+                      TextSpan(
+                        text: '+${c.detourMin} min',
+                        style: TextStyle(color: couleur, fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(text: ' · écart ${c.ecartMin} min · ${d.nbPersonnes} pers.'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 42),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
+            onPressed: _viewModel.enTraitement ? null : () => _viewModel.accepter(c),
+            child: const Text('Accepter'),
+          ),
+        ],
       ),
     );
   }
@@ -112,6 +199,7 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F6F9),
       appBar: AppBar(title: const Text('Passagers compatibles')),
       body: ListenableBuilder(
         listenable: _viewModel,
@@ -127,18 +215,21 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
             );
           } else {
             contenu = ListView(
+              padding: EdgeInsets.zero,
               children: [
                 for (final c in _viewModel.correspondances) _carte(c),
               ],
             );
           }
           return Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _enTete(_viewModel.trajet),
                 _legende(),
+                if (_viewModel.enTraitement)
+                  const LinearProgressIndicator(minHeight: 2),
                 Expanded(child: contenu),
               ],
             ),
