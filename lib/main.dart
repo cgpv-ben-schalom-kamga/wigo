@@ -13,6 +13,7 @@ import 'data/repositories/lieu_repository.dart';
 import 'data/services/places_service.dart';
 
 import 'data/repositories/demande_repository.dart';
+import 'data/repositories/nettoyage_repository.dart';
 import 'data/repositories/suivi_repository.dart';
 
 import 'data/services/geocodage_service.dart';
@@ -29,6 +30,9 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  // Nettoyage des données expirées : au lancement puis toutes les 5 min.
+  NettoyageRepository(firebaseService: FirebaseDbService()).demarrer();
   runApp(const WigoApp());
 }
 

@@ -3,6 +3,8 @@
     "trajets":   { ".read": true, ".write": true },
     "demandes":  { ".read": true, ".write": true },
 
+    "journal":   { ".read": false, ".write": true },
+
     "positions": {
       "$trajetId": {
         ".read": true,

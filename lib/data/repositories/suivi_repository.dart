@@ -37,6 +37,8 @@ class SuiviRepository {
       'chauffeur': {'prenom': chauffeurPrenom, 'vehicule': chauffeurVehicule},
       'creeLe': DateTime.now().toIso8601String(),
     });
+    // Le jeton est noté sur le trajet pour effacer le lien avec lui.
+    await _firebaseService.majMultiple({'trajets/$trajetId/suivis/$token': true});
     return '$baseUrl/suivi/$token';
   }
 }

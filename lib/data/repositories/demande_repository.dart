@@ -12,10 +12,18 @@ class DemandeRepository {
       _firebaseService.ajouterDemande(demande.toMap());
 
   /// Écoute le flux des demandes et le transforme en objets [Demande].
+  /// Les demandes expirées non jumelées ne sont jamais renvoyées (elles
+  /// attendent d'être effacées par le nettoyage).
   Stream<List<Demande>> demandes() => _firebaseService.ecouterDemandes().map(
-    (donnees) => donnees.entries
-        .map((e) => Demande.fromMap(e.key, e.value))
-        .toList(),
+    (donnees) {
+      final maintenant = DateTime.now();
+      return donnees.entries
+          .map((e) => Demande.fromMap(e.key, e.value))
+          .where((d) =>
+              d.statut == StatutDemande.jumelee ||
+              d.expireLe.isAfter(maintenant))
+          .toList();
+    },
   );
 
   /// Marque une demande comme jumelée (acceptée par un chauffeur).

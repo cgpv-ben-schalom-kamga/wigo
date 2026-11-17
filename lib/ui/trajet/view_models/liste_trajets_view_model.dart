@@ -30,7 +30,9 @@ class ListeTrajetsViewModel extends ChangeNotifier {
 
   /// Reçoit la liste à jour et la trie du départ le plus proche au plus lointain.
   void _surMiseAJour(List<Trajet> liste) {
-    _trajets = [...liste]..sort((a, b) => a.dateHeure.compareTo(b.dateHeure));
+    // Les trajets terminés ne sont plus « disponibles ».
+    _trajets = liste.where((t) => !t.termine).toList()
+      ..sort((a, b) => a.dateHeure.compareTo(b.dateHeure));
     _chargement = false;
     _erreur = null;
     notifyListeners();

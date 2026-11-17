@@ -88,6 +88,26 @@ class FirebaseDbService {
         return v is Map ? Map<String, Object?>.from(v) : null;
       });
 
+  /// Lit une seule fois tout un nœud (ex. `demandes`) sous la forme
+  /// `{clé: champs}`.
+  Future<Map<String, Map<String, Object?>>> lireUneFois(String noeud) async {
+    final instantane = await FirebaseDatabase.instance.ref(noeud).get();
+    final resultat = <String, Map<String, Object?>>{};
+    for (final enfant in instantane.children) {
+      final valeur = enfant.value;
+      if (enfant.key != null && valeur is Map) {
+        resultat[enfant.key!] = Map<String, Object?>.from(valeur);
+      }
+    }
+    return resultat;
+  }
+
+  /// Écrit plusieurs chemins en une seule opération (tout ou rien) ; une
+  /// valeur `null` supprime le chemin.
+  /// Source : https://firebase.google.com/docs/database/flutter/read-and-write#updating_or_deleting_data
+  Future<void> majMultiple(Map<String, Object?> chemins) =>
+      FirebaseDatabase.instance.ref().update(chemins);
+
   /// Crée un lien de suivi et retourne son jeton (la clé Firebase).
   Future<String> creerSuivi(Map<String, Object?> data) async {
     final nouveau = _suivis.push();
