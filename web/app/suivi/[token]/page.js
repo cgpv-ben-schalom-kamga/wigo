@@ -13,6 +13,35 @@ const Carte = dynamic(() => import("./Carte"), { ssr: false });
 /** Le lien reste lisible 15 minutes après la fin du trajet (cahier). */
 const GRACE_MS = 15 * 60 * 1000;
 
+/**
+ * Cahier : le lien suit seulement le tronçon du passager. Le point du
+ * chauffeur n'est montré que s'il est à moins de 300 m de ce tronçon.
+ */
+const CORRIDOR_M = 300;
+
+/** Distance approximative en mètres entre un point et le tracé [[lat, lng]…]. */
+function distanceAuTraceM(pos, trace) {
+  if (!trace || trace.length === 0) return Infinity;
+  // Projection plane locale (suffisante à l'échelle d'une ville).
+  const R = 6371000;
+  const rad = Math.PI / 180;
+  const cosLat = Math.cos(pos.lat * rad);
+  const xy = ([lat, lng]) => [lng * rad * R * cosLat, lat * rad * R];
+  const [px, py] = xy([pos.lat, pos.lng]);
+  let min = Infinity;
+  for (let i = 0; i < trace.length; i++) {
+    const [ax, ay] = xy(trace[i]);
+    const [bx, by] = i + 1 < trace.length ? xy(trace[i + 1]) : [ax, ay];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const long2 = dx * dx + dy * dy;
+    const t = long2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / long2));
+    const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+    if (d < min) min = d;
+  }
+  return min;
+}
+
 /** Heure au format « 08:05 ». */
 function hhmm(iso) {
   if (!iso) return "";
@@ -74,10 +103,14 @@ export default function PageSuivi() {
 
   const etat = useMemo(() => (suivi ? etatDu(position, maintenant) : null), [suivi, position, maintenant]);
 
-  const pointChauffeur =
+  const positionConnue =
     etat === "enCours" && position?.lat != null && position?.lng != null
       ? { lat: position.lat, lng: position.lng }
       : null;
+  // Point caché tant que le chauffeur n'est pas sur le tronçon du passager.
+  const surTroncon =
+    positionConnue != null && distanceAuTraceM(positionConnue, suivi?.trace) <= CORRIDOR_M;
+  const pointChauffeur = surTroncon ? positionConnue : null;
 
   return (
     <main className="page">
@@ -95,7 +128,9 @@ export default function PageSuivi() {
       {suivi === null && (
         <section className="carte">
           <h1 className="titre">Lien introuvable</h1>
-          <p className="sous">Ce lien de suivi n&apos;existe pas ou a été retiré.</p>
+          <p className="sous">
+            Ce lien de suivi n&apos;existe pas, ou il a expiré et a été effacé.
+          </p>
         </section>
       )}
 
@@ -114,23 +149,29 @@ export default function PageSuivi() {
         <>
           <section className="carte">
             {etat === "attente" && <span className="badge">En attente du départ</span>}
-            {etat === "enCours" && (
+            {etat === "enCours" && surTroncon && (
               <span className="badge direct">
                 <span className="point" /> En direct
               </span>
             )}
+            {etat === "enCours" && !surTroncon && <span className="badge">En route</span>}
             {etat === "termine" && <span className="badge fin">Terminé</span>}
 
             <h1 className="titre" style={{ marginTop: 10 }}>
               {etat === "attente" && "Le trajet n'a pas encore commencé"}
-              {etat === "enCours" && `${suivi.chauffeur?.prenom ?? "Le chauffeur"} est en route`}
+              {etat === "enCours" &&
+                (surTroncon
+                  ? `${suivi.chauffeur?.prenom ?? "Le chauffeur"} est en route`
+                  : "Le chauffeur se dirige vers le ramassage")}
               {etat === "termine" && "Trajet terminé"}
             </h1>
             <p className="sous">
               {etat === "attente" &&
                 "La position du chauffeur apparaîtra ici dès qu'il aura démarré le trajet."}
               {etat === "enCours" &&
-                `Position mise à jour ${ilYA(position?.majLe, maintenant)} · départ à ${hhmm(position?.debutLe)}`}
+                (surTroncon
+                  ? `Position mise à jour ${ilYA(position?.majLe, maintenant)}`
+                  : "Sa position s'affichera dès qu'il sera sur le trajet du passager.")}
               {etat === "termine" &&
                 `Fin du trajet à ${hhmm(position?.finLe)} · ce résumé reste visible 15 minutes.`}
             </p>

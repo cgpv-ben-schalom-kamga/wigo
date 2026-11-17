@@ -8,6 +8,7 @@ import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/suivi_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
 import '../../../domain/models/demande.dart';
+import '../../../domain/services/regle_suivi.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 import '../../core/themes/app_theme.dart';
 import '../../core/widgets/carte_wigo.dart';
@@ -16,8 +17,9 @@ import '../view_models/carte_passager_view_model.dart';
 /// Vue passager de l'onglet Carte (affichée dans [CarteScreen]).
 ///
 /// Le passager choisit une de ses demandes et voit sa route. Quand un
-/// chauffeur l'accepte, son marqueur et son itinéraire apparaissent, avec une
-/// carte de suivi en bas (Message, Appeler, Partager le suivi).
+/// chauffeur l'accepte, une carte de suivi en bas donne son heure d'arrivée
+/// au ramassage (Message, Appeler, Partager le suivi). Son point n'apparaît
+/// qu'en approche puis sur le tronçon du passager.
 class CartePassagerView extends StatefulWidget {
   const CartePassagerView({super.key});
 
@@ -214,14 +216,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     final polylignes = <Polyline>[];
     final marqueurs = <Marker>[];
 
-    // Itinéraire du chauffeur dessous (bleu fin), route du passager dessus.
-    if (_vm.traceChauffeur.length >= 2) {
-      polylignes.add(Polyline(
-        points: _vm.traceChauffeur,
-        color: WigoCouleurs.bleu.withValues(alpha: .55),
-        strokeWidth: 4,
-      ));
-    }
+    // Seule la route du passager est tracée (jamais celle du chauffeur).
     if (_vm.traceMoi.length >= 2) {
       polylignes.add(Polyline(
         points: _vm.traceMoi,
@@ -276,7 +271,6 @@ class _CartePassagerViewState extends State<CartePassagerView> {
 
   /// Bulle ancrée au-dessus du marqueur du chauffeur.
   Marker _bulle(LatLng pos) {
-    final t = _vm.chauffeur!;
     final eta = _vm.arriveeChauffeur;
     return Marker(
       point: pos,
@@ -298,23 +292,18 @@ class _CartePassagerViewState extends State<CartePassagerView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Ton chauffeur · ${t.placesDisponibles} place(s) restante(s)',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                // Infos publiques seulement : aucune adresse du chauffeur.
+                const Text(
+                  'Ton chauffeur',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${t.depart.libelle} → ${t.arrivee.libelle}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
-                ),
-                Text(
-                  eta == null
-                      ? 'Arrivée au ramassage : calcul…'
-                      : 'Au ramassage vers ${_hhmm(eta)}',
+                  _vm.phase == PhaseSuivi.aBord
+                      ? 'En route vers ta destination'
+                      : eta == null
+                          ? 'Arrivée au ramassage : calcul…'
+                          : 'Au ramassage vers ${_hhmm(eta)}',
                   style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
                 ),
               ],
@@ -379,11 +368,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                t.termine
-                                    ? 'Trajet terminé'
-                                    : t.enCours
-                                        ? 'Ton chauffeur est en route'
-                                        : 'Chauffeur trouvé · en attente du départ',
+                                _titrePhase(_vm.phase),
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
@@ -391,8 +376,8 @@ class _CartePassagerViewState extends State<CartePassagerView> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${t.depart.libelle} → ${t.arrivee.libelle}',
-                                maxLines: 1,
+                                _detailPhase(_vm.phase),
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 12,
@@ -406,7 +391,12 @@ class _CartePassagerViewState extends State<CartePassagerView> {
                         Column(
                           children: [
                             Text(
-                              eta == null ? '…' : _hhmm(eta),
+                              // Heure au ramassage, utile seulement avant.
+                              _vm.phase.index >= PhaseSuivi.aBord.index
+                                  ? '—'
+                                  : eta == null
+                                      ? '…'
+                                      : _hhmm(eta),
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
@@ -466,6 +456,25 @@ class _CartePassagerViewState extends State<CartePassagerView> {
       ),
     );
   }
+
+  /// Titre de la carte de suivi selon la phase.
+  String _titrePhase(PhaseSuivi p) => switch (p) {
+    PhaseSuivi.attente => 'Chauffeur trouvé',
+    PhaseSuivi.enRoute => 'Ton chauffeur est en route',
+    PhaseSuivi.approche => 'Ton chauffeur arrive',
+    PhaseSuivi.aBord => 'En route vers ta destination',
+    PhaseSuivi.depose || PhaseSuivi.termine => 'Trajet terminé',
+  };
+
+  /// Phrase sous le titre (jamais d'adresse du chauffeur).
+  String _detailPhase(PhaseSuivi p) => switch (p) {
+    PhaseSuivi.attente => 'En attente de son départ.',
+    PhaseSuivi.enRoute =>
+      'Tu verras son point quand il sera à ${RegleSuivi.approcheMin} min.',
+    PhaseSuivi.approche => 'Il est à quelques minutes de ton ramassage.',
+    PhaseSuivi.aBord => 'Suivi sur ton tronçon jusqu\'à la dépose.',
+    PhaseSuivi.depose || PhaseSuivi.termine => 'Merci d\'avoir voyagé avec Wigo.',
+  };
 
   /// Crée (ou réutilise) le lien de suivi et l'affiche avec un bouton Copier.
   /// Source : https://api.flutter.dev/flutter/services/Clipboard-class.html

@@ -7,13 +7,15 @@ import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/suivi_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
 import '../../../domain/models/demande.dart';
+import '../../../domain/models/lieu.dart';
 import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
+import '../../../domain/services/regle_suivi.dart';
 
 /// Carte du passager : pour la demande choisie, affiche sa propre route.
-/// Quand un chauffeur accepte la demande, son marqueur, son itinéraire et
-/// son heure d'arrivée au ramassage apparaissent ; sa position suit ensuite
-/// le GPS en direct. Gère aussi la création du lien de suivi.
+/// Quand un chauffeur accepte, son heure d'arrivée au ramassage s'affiche ;
+/// son point n'apparaît qu'en approche puis sur le tronçon du passager
+/// (voir [RegleSuivi]). Gère aussi la création du lien de suivi.
 class CartePassagerViewModel extends ChangeNotifier {
   CartePassagerViewModel({
     required DemandeRepository demandeRepository,
@@ -79,21 +81,30 @@ class CartePassagerViewModel extends ChangeNotifier {
   Trajet? _chauffeur;
   Trajet? get chauffeur => _chauffeur;
 
-  /// Itinéraire complet du chauffeur (il passe par le ramassage).
-  List<LatLng> _traceChauffeur = const [];
-  List<LatLng> get traceChauffeur => _traceChauffeur;
+  /// Étape du suivi (attente, en route, approche, à bord, déposé, terminé).
+  PhaseSuivi _phase = PhaseSuivi.attente;
+  PhaseSuivi get phase => _phase;
 
-  /// Position affichée du chauffeur : GPS en direct une fois le trajet
-  /// démarré, sinon son point de départ.
+  /// Dernières mesures entre le chauffeur et les points du passager.
+  int? _minutesAuRamassage;
+  double? _distanceRamassageM;
+  double? _distanceDeposeM;
+
+  /// Heure du dernier calcul d'arrivée en direct (limité à un toutes les 30 s).
+  DateTime? _dernierCalculEta;
+
+  /// Calcul des distances en mètres.
+  static final _distance = Distance();
+
+  /// Position du chauffeur à afficher, ou null si elle doit rester cachée.
   LatLng? get positionChauffeur {
     final live = _positionLive;
-    if (live != null) return LatLng(live.lat, live.lng);
-    final t = _chauffeur;
-    return t == null ? null : LatLng(t.depart.lat, t.depart.lng);
+    if (live == null || !RegleSuivi.pointVisible(_phase)) return null;
+    return LatLng(live.lat, live.lng);
   }
 
-  /// Vrai quand le chauffeur a démarré et publie sa position.
-  bool get suiviEnDirect => _positionLive != null && (_chauffeur?.enCours ?? false);
+  /// Vrai quand le point du chauffeur est affiché.
+  bool get suiviEnDirect => positionChauffeur != null;
 
   /// Heure estimée d'arrivée du chauffeur au point de ramassage.
   DateTime? _arriveeChauffeur;
@@ -135,9 +146,9 @@ class CartePassagerViewModel extends ChangeNotifier {
     if (avant != nouveau?.id && _demandeChoisie != null) {
       _calculerSuivi();
     } else if (nouveau != null) {
-      // Même chauffeur : on garde sa version la plus récente (statut en
-      // cours / terminé, places, etc.).
+      // Même chauffeur : on garde sa version la plus récente (statut).
       _chauffeur = nouveau;
+      _majPhase();
     }
     notifyListeners();
   }
@@ -167,7 +178,6 @@ class CartePassagerViewModel extends ChangeNotifier {
     _traceMoi = const [];
     _lienSuivi = null;
     _chauffeur = null;
-    _traceChauffeur = const [];
     _arriveeChauffeur = null;
     _chargementCarte = true;
     _erreur = null;
@@ -190,25 +200,33 @@ class CartePassagerViewModel extends ChangeNotifier {
     await _calculerSuivi();
   }
 
-  /// Si un chauffeur a accepté : écoute sa position, calcule son itinéraire
-  /// et son heure d'arrivée au ramassage.
+  /// Si un chauffeur a accepté : écoute sa position et calcule l'heure
+  /// prévue à laquelle il arrive au ramassage.
   Future<void> _calculerSuivi() async {
     final d = _demandeChoisie;
     final t = _trouverChauffeur();
     _chauffeur = t;
-    _traceChauffeur = const [];
     _arriveeChauffeur = null;
+    _phase = PhaseSuivi.attente;
+    _minutesAuRamassage = null;
+    _distanceRamassageM = null;
+    _distanceDeposeM = null;
+    _dernierCalculEta = null;
     _ecouterPosition(t?.id);
+    _majPhase();
     notifyListeners();
     if (d == null || t == null) return;
     final id = ++_calculSuivi;
     try {
-      final trace = _versLatLng(await _itineraire.traceRoute(t.pointsItineraire));
-      final durees = await _itineraire.dureesSegments([t.depart, d.depart]);
+      // Heure prévue : départ + trajet jusqu'au ramassage (arrêts des
+      // passagers acceptés avant compris). Seul l'horaire est montré.
+      final durees = await _itineraire.dureesSegments(
+        _pointsJusquAuRamassage(t, d),
+      );
       if (_ferme || id != _calculSuivi) return;
-      _traceChauffeur = trace;
       final sec = durees.fold<int>(0, (s, v) => s + v);
-      _arriveeChauffeur = t.dateHeure.add(Duration(seconds: sec));
+      // Une heure calculée en direct (plus précise) n'est pas écrasée.
+      _arriveeChauffeur ??= t.dateHeure.add(Duration(seconds: sec));
     } catch (e) {
       if (_ferme || id != _calculSuivi) return;
       debugPrint('Suivi chauffeur : $e');
@@ -226,8 +244,83 @@ class CartePassagerViewModel extends ChangeNotifier {
     _abonnementPosition = _trajetRepository.position(trajetId).listen((p) {
       if (_ferme) return;
       _positionLive = p;
+      _surNouvellePosition();
       notifyListeners();
     });
+  }
+
+  /// Arrêts du chauffeur depuis son départ jusqu'au ramassage de [d].
+  List<Lieu> _pointsJusquAuRamassage(Trajet t, Demande d) {
+    final i = t.passagersAcceptes.indexWhere((p) => p.demandeId == d.id);
+    if (i < 0) return [t.depart, d.depart];
+    // pointsItineraire = départ, (ramassage, dépose) par passager, arrivée :
+    // le ramassage du passager i est à l'indice 1 + 2i.
+    return t.pointsItineraire.sublist(0, 2 + 2 * i);
+  }
+
+  /// Nouvelle position du chauffeur : met à jour les distances, la phase et,
+  /// avant le ramassage, l'heure d'arrivée.
+  void _surNouvellePosition() {
+    final p = _positionLive;
+    final d = _demandeChoisie;
+    if (p == null || d == null) return;
+    final ici = LatLng(p.lat, p.lng);
+    _distanceRamassageM = _distance.as(
+      LengthUnit.Meter,
+      ici,
+      LatLng(d.depart.lat, d.depart.lng),
+    );
+    _distanceDeposeM = _distance.as(
+      LengthUnit.Meter,
+      ici,
+      LatLng(d.arrivee.lat, d.arrivee.lng),
+    );
+    _majPhase();
+    _rafraichirArrivee(ici);
+  }
+
+  /// Recalcule l'heure d'arrivée au ramassage depuis la position du
+  /// chauffeur, au plus une fois toutes les 30 s (un appel Mapbox par calcul).
+  Future<void> _rafraichirArrivee(LatLng ici) async {
+    final d = _demandeChoisie;
+    if (d == null || _phase.index >= PhaseSuivi.aBord.index) return;
+    final maintenant = DateTime.now();
+    final dernier = _dernierCalculEta;
+    if (dernier != null &&
+        maintenant.difference(dernier) < const Duration(seconds: 30)) {
+      return;
+    }
+    _dernierCalculEta = maintenant;
+    try {
+      final durees = await _itineraire.dureesSegments([
+        Lieu(libelle: 'chauffeur', lat: ici.latitude, lng: ici.longitude),
+        d.depart,
+      ]);
+      if (_ferme) return;
+      final sec = durees.fold<int>(0, (s, v) => s + v);
+      _minutesAuRamassage = (sec / 60).round();
+      _arriveeChauffeur = DateTime.now().add(Duration(seconds: sec));
+      _majPhase();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Heure d\'arrivée : $e');
+    }
+  }
+
+  /// Avance la phase du suivi selon [RegleSuivi].
+  void _majPhase() {
+    final t = _chauffeur;
+    if (t == null) {
+      _phase = PhaseSuivi.attente;
+      return;
+    }
+    _phase = RegleSuivi.suivante(
+      actuelle: _phase,
+      statut: t.statut,
+      minutesAuRamassage: _minutesAuRamassage,
+      distanceRamassageM: _distanceRamassageM,
+      distanceDeposeM: _distanceDeposeM,
+    );
   }
 
   /// Crée le lien de suivi à partager (une seule fois par demande) et le
