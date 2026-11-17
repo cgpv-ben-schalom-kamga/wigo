@@ -1,5 +1,9 @@
 import 'lieu.dart';
 
+/// Où en est un passager accepté, confirmé par le chauffeur (boutons
+/// « À bord » puis « Déposé »).
+enum EtatPassager { enAttente, aBord, depose }
+
 /// Passager accepté sur un trajet.
 ///
 /// Garde une copie du ramassage et de la dépose : l'itinéraire du chauffeur
@@ -10,12 +14,25 @@ class PassagerAccepte {
   final Lieu arrivee;
   final int nbPersonnes;
 
+  /// Étape du passager (en attente par défaut).
+  final EtatPassager etat;
+
   const PassagerAccepte({
     required this.demandeId,
     required this.depart,
     required this.arrivee,
     required this.nbPersonnes,
+    this.etat = EtatPassager.enAttente,
   });
+
+  /// Copie avec un autre [etat].
+  PassagerAccepte avecEtat(EtatPassager etat) => PassagerAccepte(
+    demandeId: demandeId,
+    depart: depart,
+    arrivee: arrivee,
+    nbPersonnes: nbPersonnes,
+    etat: etat,
+  );
 
   /// Conversion vers la base de données.
   Map<String, Object?> toMap() => {
@@ -23,6 +40,7 @@ class PassagerAccepte {
     'depart': depart.toMap(),
     'arrivee': arrivee.toMap(),
     'nbPersonnes': nbPersonnes,
+    'etat': etat.name,
   };
 
   /// Conversion depuis la base de données.
@@ -31,6 +49,10 @@ class PassagerAccepte {
     depart: Lieu.fromMap(Map<Object?, Object?>.from(map['depart'] as Map)),
     arrivee: Lieu.fromMap(Map<Object?, Object?>.from(map['arrivee'] as Map)),
     nbPersonnes: (map['nbPersonnes'] as num).toInt(),
+    // Anciennes données sans état : en attente.
+    etat: map['etat'] is String
+        ? EtatPassager.values.byName(map['etat'] as String)
+        : EtatPassager.enAttente,
   );
 }
 
@@ -84,6 +106,10 @@ class Trajet {
   final DateTime? debutLe;
   final DateTime? finLe;
 
+  /// Liens de suivi créés sur ce trajet : jeton → id de la demande.
+  /// Lecture seule : écrit à la création d'un lien, absent de [toMap].
+  final Map<String, String> liensSuivi;
+
   /// Constructeur
   const Trajet({
     required this.id,
@@ -95,6 +121,7 @@ class Trajet {
     this.statut = StatutTrajet.planifie,
     this.debutLe,
     this.finLe,
+    this.liensSuivi = const {},
   });
 
   /// Raccourcis sur [statut].
@@ -129,6 +156,7 @@ class Trajet {
     statut: statut ?? this.statut,
     debutLe: debutLe ?? this.debutLe,
     finLe: finLe ?? this.finLe,
+    liensSuivi: liensSuivi,
   );
 
   /// Transformer les objects en données brut (json) avant
@@ -161,7 +189,18 @@ class Trajet {
         ? DateTime.parse(map['debutLe'] as String)
         : null,
     finLe: map['finLe'] is String ? DateTime.parse(map['finLe'] as String) : null,
+    liensSuivi: _lireLiens(map['suivis']),
   );
+
+  /// Lit `suivis` (jeton → id de demande) ; les anciens jetons à `true`
+  /// sont ignorés.
+  static Map<String, String> _lireLiens(Object? brut) {
+    if (brut is! Map) return const {};
+    return {
+      for (final e in brut.entries)
+        if (e.value is String) '${e.key}': e.value as String,
+    };
+  }
 
   /// Lit la liste des passagers acceptés. Firebase peut la renvoyer en
   /// `List`, en `Map` indexée, ou `null` si le champ n'existe pas.

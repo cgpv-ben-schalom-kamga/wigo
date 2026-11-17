@@ -449,15 +449,20 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
                     children: [
                       CircleAvatar(
                         radius: 10,
-                        backgroundColor: WigoCouleurs.marine,
-                        child: Text(
-                          '${i + 1}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                        backgroundColor:
+                            acceptes[i].etat == EtatPassager.depose
+                                ? WigoCouleurs.vert
+                                : WigoCouleurs.marine,
+                        child: acceptes[i].etat == EtatPassager.depose
+                            ? const Icon(Icons.check, size: 13, color: Colors.white)
+                            : Text(
+                                '${i + 1}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -467,15 +472,13 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
                           style: const TextStyle(fontSize: 12),
                         ),
                       ),
-                      TextButton.icon(
+                      IconButton(
+                        tooltip: 'Appeler',
+                        visualDensity: VisualDensity.compact,
                         onPressed: () => _appeler(acceptes[i]),
-                        icon: const Icon(Icons.call, size: 15),
-                        label: const Text('Appeler'),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          visualDensity: VisualDensity.compact,
-                        ),
+                        icon: const Icon(Icons.call, size: 18, color: WigoCouleurs.bleu),
                       ),
+                      _actionPassager(t, acceptes[i]),
                     ],
                   ),
               ],
@@ -484,6 +487,32 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Bouton d'étape d'un passager (trajet en cours seulement) : « À bord »
+  /// quand il attend, puis « Déposé » ; rien une fois déposé.
+  Widget _actionPassager(Trajet t, PassagerAccepte p) {
+    if (!t.enCours || p.etat == EtatPassager.depose) {
+      return const SizedBox.shrink();
+    }
+    final aBord = p.etat == EtatPassager.aBord;
+    return FilledButton.tonal(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 30),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        visualDensity: VisualDensity.compact,
+      ),
+      onPressed: _vm.enTraitement
+          ? null
+          : () => _vm.changerEtatPassager(
+                p,
+                aBord ? EtatPassager.depose : EtatPassager.aBord,
+              ),
+      child: Text(
+        aBord ? 'Déposé' : 'À bord',
+        style: const TextStyle(fontSize: 12),
       ),
     );
   }

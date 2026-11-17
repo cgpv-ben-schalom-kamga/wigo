@@ -266,6 +266,40 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Le chauffeur confirme qu'un passager est à bord, puis déposé. C'est ce
+  /// qui fait apparaître (puis disparaître) son point chez le passager et sur
+  /// le lien partagé.
+  Future<void> changerEtatPassager(
+    PassagerAccepte passager,
+    EtatPassager etat,
+  ) async {
+    final choisi = _trajetChoisi;
+    if (choisi == null || _enTraitement) return;
+    // Version la plus récente du trajet (elle connaît les liens de suivi
+    // créés depuis par le passager).
+    var trajet = choisi;
+    for (final t in _trajets) {
+      if (t.id == choisi.id) trajet = t;
+    }
+    _enTraitement = true;
+    _erreur = null;
+    notifyListeners();
+    try {
+      await _trajetRepository.majEtatPassager(trajet, passager.demandeId, etat);
+      _trajetChoisi = choisi.copyWith(
+        passagersAcceptes: [
+          for (final p in choisi.passagersAcceptes)
+            p.demandeId == passager.demandeId ? p.avecEtat(etat) : p,
+        ],
+      );
+    } catch (e) {
+      debugPrint('État passager : $e');
+      _erreur = 'Impossible de mettre à jour le passager.';
+    }
+    _enTraitement = false;
+    notifyListeners();
+  }
+
   /// Arrêts de l'aperçu d'un candidat : itinéraire actuel avec le candidat
   /// ajouté avant l'arrivée.
   List<Lieu> _pointsAvecCandidat(Trajet trajet, Correspondance c) => [

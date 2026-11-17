@@ -6,15 +6,15 @@ void main() {
   PhaseSuivi suivante(
     PhaseSuivi actuelle,
     StatutTrajet statut, {
+    EtatPassager etat = EtatPassager.enAttente,
     int? minutes,
-    double? distRamassage,
     double? distDepose,
   }) =>
       RegleSuivi.suivante(
         actuelle: actuelle,
         statut: statut,
+        etat: etat,
         minutesAuRamassage: minutes,
-        distanceRamassageM: distRamassage,
         distanceDeposeM: distDepose,
       );
 
@@ -42,34 +42,67 @@ void main() {
       expect(p, PhaseSuivi.approche);
     });
 
-    test('à 80 m du ramassage : à bord, point visible', () {
+    test('chauffeur confirme « À bord » : à bord, point visible', () {
       final p = suivante(
         PhaseSuivi.approche,
         StatutTrajet.enCours,
-        distRamassage: 80,
+        etat: EtatPassager.aBord,
       );
       expect(p, PhaseSuivi.aBord);
       expect(RegleSuivi.pointVisible(p), isTrue);
     });
 
-    test('à bord, à 120 m de la dépose : déposé, point caché', () {
-      final p = suivante(PhaseSuivi.aBord, StatutTrajet.enCours, distDepose: 120);
+    test('pas de confirmation, même tout près : pas à bord', () {
+      final p = suivante(PhaseSuivi.approche, StatutTrajet.enCours, minutes: 0);
+      expect(p, PhaseSuivi.approche);
+    });
+
+    test('chauffeur confirme « Déposé » : déposé, point caché', () {
+      final p = suivante(
+        PhaseSuivi.aBord,
+        StatutTrajet.enCours,
+        etat: EtatPassager.depose,
+      );
       expect(p, PhaseSuivi.depose);
       expect(RegleSuivi.pointVisible(p), isFalse);
     });
 
-    test('déposé : ne revient pas en arrière', () {
+    test('« Déposé » oublié, chauffeur à 120 m de la dépose : déposé', () {
       final p = suivante(
-        PhaseSuivi.depose,
+        PhaseSuivi.aBord,
         StatutTrajet.enCours,
-        minutes: 2,
-        distRamassage: 10,
+        etat: EtatPassager.aBord,
+        distDepose: 120,
       );
       expect(p, PhaseSuivi.depose);
     });
 
+    test('déposé par le filet de sécurité : ne revient pas à bord', () {
+      final p = suivante(
+        PhaseSuivi.depose,
+        StatutTrajet.enCours,
+        etat: EtatPassager.aBord,
+        distDepose: 900,
+      );
+      expect(p, PhaseSuivi.depose);
+    });
+
+    test('réouverture de l\'app pendant le trajet : état relu depuis la base', () {
+      // La phase en mémoire repart à « attente », l'état vient de la base.
+      final p = suivante(
+        PhaseSuivi.attente,
+        StatutTrajet.enCours,
+        etat: EtatPassager.aBord,
+      );
+      expect(p, PhaseSuivi.aBord);
+    });
+
     test('trajet terminé : terminé, point caché', () {
-      final p = suivante(PhaseSuivi.aBord, StatutTrajet.termine);
+      final p = suivante(
+        PhaseSuivi.aBord,
+        StatutTrajet.termine,
+        etat: EtatPassager.aBord,
+      );
       expect(p, PhaseSuivi.termine);
       expect(RegleSuivi.pointVisible(p), isFalse);
     });

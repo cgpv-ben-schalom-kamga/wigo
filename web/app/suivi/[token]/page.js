@@ -107,10 +107,14 @@ export default function PageSuivi() {
     etat === "enCours" && position?.lat != null && position?.lng != null
       ? { lat: position.lat, lng: position.lng }
       : null;
-  // Point caché tant que le chauffeur n'est pas sur le tronçon du passager.
+  // Point visible seulement si le chauffeur a confirmé « À bord » ET qu'il
+  // est sur le tronçon du passager (double sécurité).
+  const aBord = suivi?.etat === "aBord";
+  const depose = suivi?.etat === "depose";
   const surTroncon =
     positionConnue != null && distanceAuTraceM(positionConnue, suivi?.trace) <= CORRIDOR_M;
-  const pointChauffeur = surTroncon ? positionConnue : null;
+  const pointChauffeur = aBord && surTroncon ? positionConnue : null;
+  const visible = pointChauffeur != null;
 
   return (
     <main className="page">
@@ -149,29 +153,36 @@ export default function PageSuivi() {
         <>
           <section className="carte">
             {etat === "attente" && <span className="badge">En attente du départ</span>}
-            {etat === "enCours" && surTroncon && (
+            {etat === "enCours" && visible && (
               <span className="badge direct">
                 <span className="point" /> En direct
               </span>
             )}
-            {etat === "enCours" && !surTroncon && <span className="badge">En route</span>}
+            {etat === "enCours" && !visible && !depose && <span className="badge">En route</span>}
+            {etat === "enCours" && depose && <span className="badge fin">Passager déposé</span>}
             {etat === "termine" && <span className="badge fin">Terminé</span>}
 
             <h1 className="titre" style={{ marginTop: 10 }}>
               {etat === "attente" && "Le trajet n'a pas encore commencé"}
               {etat === "enCours" &&
-                (surTroncon
-                  ? `${suivi.chauffeur?.prenom ?? "Le chauffeur"} est en route`
-                  : "Le chauffeur se dirige vers le ramassage")}
+                (depose
+                  ? "Passager arrivé à destination"
+                  : aBord
+                    ? `${suivi.chauffeur?.prenom ?? "Le chauffeur"} est en route`
+                    : "Le chauffeur se dirige vers le ramassage")}
               {etat === "termine" && "Trajet terminé"}
             </h1>
             <p className="sous">
               {etat === "attente" &&
                 "La position du chauffeur apparaîtra ici dès qu'il aura démarré le trajet."}
               {etat === "enCours" &&
-                (surTroncon
-                  ? `Position mise à jour ${ilYA(position?.majLe, maintenant)}`
-                  : "Sa position s'affichera dès qu'il sera sur le trajet du passager.")}
+                (depose
+                  ? "Le suivi s'arrête à la dépose."
+                  : visible
+                    ? `Position mise à jour ${ilYA(position?.majLe, maintenant)}`
+                    : aBord
+                      ? "Position momentanément indisponible."
+                      : "Sa position s'affichera quand le passager sera à bord.")}
               {etat === "termine" &&
                 `Fin du trajet à ${hhmm(position?.finLe)} · ce résumé reste visible 15 minutes.`}
             </p>

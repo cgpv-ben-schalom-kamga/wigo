@@ -87,7 +87,6 @@ class CartePassagerViewModel extends ChangeNotifier {
 
   /// Dernières mesures entre le chauffeur et les points du passager.
   int? _minutesAuRamassage;
-  double? _distanceRamassageM;
   double? _distanceDeposeM;
 
   /// Heure du dernier calcul d'arrivée en direct (limité à un toutes les 30 s).
@@ -209,7 +208,6 @@ class CartePassagerViewModel extends ChangeNotifier {
     _arriveeChauffeur = null;
     _phase = PhaseSuivi.attente;
     _minutesAuRamassage = null;
-    _distanceRamassageM = null;
     _distanceDeposeM = null;
     _dernierCalculEta = null;
     _ecouterPosition(t?.id);
@@ -258,18 +256,13 @@ class CartePassagerViewModel extends ChangeNotifier {
     return t.pointsItineraire.sublist(0, 2 + 2 * i);
   }
 
-  /// Nouvelle position du chauffeur : met à jour les distances, la phase et,
-  /// avant le ramassage, l'heure d'arrivée.
+  /// Nouvelle position du chauffeur : met à jour la distance à la dépose,
+  /// la phase et, avant le ramassage, l'heure d'arrivée.
   void _surNouvellePosition() {
     final p = _positionLive;
     final d = _demandeChoisie;
     if (p == null || d == null) return;
     final ici = LatLng(p.lat, p.lng);
-    _distanceRamassageM = _distance.as(
-      LengthUnit.Meter,
-      ici,
-      LatLng(d.depart.lat, d.depart.lng),
-    );
     _distanceDeposeM = _distance.as(
       LengthUnit.Meter,
       ici,
@@ -280,7 +273,8 @@ class CartePassagerViewModel extends ChangeNotifier {
   }
 
   /// Recalcule l'heure d'arrivée au ramassage depuis la position du
-  /// chauffeur, au plus une fois toutes les 30 s (un appel Mapbox par calcul).
+  /// chauffeur, en passant par les arrêts qui lui restent avant ce ramassage
+  /// (au plus une fois toutes les 30 s : un appel Mapbox par calcul).
   Future<void> _rafraichirArrivee(LatLng ici) async {
     final d = _demandeChoisie;
     if (d == null || _phase.index >= PhaseSuivi.aBord.index) return;
@@ -291,9 +285,12 @@ class CartePassagerViewModel extends ChangeNotifier {
       return;
     }
     _dernierCalculEta = maintenant;
+    final t = _chauffeur;
+    if (t == null) return;
     try {
       final durees = await _itineraire.dureesSegments([
         Lieu(libelle: 'chauffeur', lat: ici.latitude, lng: ici.longitude),
+        ..._arretsRestants(t, d),
         d.depart,
       ]);
       if (_ferme) return;
@@ -307,6 +304,28 @@ class CartePassagerViewModel extends ChangeNotifier {
     }
   }
 
+  /// Arrêts que le chauffeur doit encore faire avant le ramassage de [d] :
+  /// pour chaque passager accepté avant lui, son ramassage s'il attend
+  /// encore, puis sa dépose s'il n'est pas encore déposé.
+  List<Lieu> _arretsRestants(Trajet t, Demande d) {
+    final arrets = <Lieu>[];
+    for (final p in t.passagersAcceptes) {
+      if (p.demandeId == d.id) break;
+      if (p.etat == EtatPassager.enAttente) arrets.add(p.depart);
+      if (p.etat != EtatPassager.depose) arrets.add(p.arrivee);
+    }
+    return arrets;
+  }
+
+  /// État du passager choisi sur le trajet du chauffeur (confirmé par lui).
+  EtatPassager _etatPassager(Trajet t) {
+    final id = _demandeChoisie?.id;
+    for (final p in t.passagersAcceptes) {
+      if (p.demandeId == id) return p.etat;
+    }
+    return EtatPassager.enAttente;
+  }
+
   /// Avance la phase du suivi selon [RegleSuivi].
   void _majPhase() {
     final t = _chauffeur;
@@ -317,8 +336,8 @@ class CartePassagerViewModel extends ChangeNotifier {
     _phase = RegleSuivi.suivante(
       actuelle: _phase,
       statut: t.statut,
+      etat: _etatPassager(t),
       minutesAuRamassage: _minutesAuRamassage,
-      distanceRamassageM: _distanceRamassageM,
       distanceDeposeM: _distanceDeposeM,
     );
   }
@@ -348,6 +367,7 @@ class CartePassagerViewModel extends ChangeNotifier {
         // Pas encore de profil chauffeur : valeurs neutres.
         chauffeurPrenom: 'Chauffeur Wigo',
         chauffeurVehicule: 'Véhicule non renseigné',
+        etat: _etatPassager(t),
       );
     } catch (e) {
       debugPrint('Lien suivi : $e');

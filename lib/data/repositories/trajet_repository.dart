@@ -59,6 +59,26 @@ class TrajetRepository {
     });
   }
 
+  /// Change l'état d'un passager (« À bord », « Déposé ») et le recopie sur
+  /// ses liens de suivi, en une seule écriture.
+  Future<void> majEtatPassager(
+    Trajet trajet,
+    String demandeId,
+    EtatPassager etat,
+  ) {
+    final passagers = [
+      for (final p in trajet.passagersAcceptes)
+        p.demandeId == demandeId ? p.avecEtat(etat) : p,
+    ];
+    return _firebaseService.majMultiple({
+      'trajets/${trajet.id}/passagersAcceptes': [
+        for (final p in passagers) p.toMap(),
+      ],
+      for (final lien in trajet.liensSuivi.entries)
+        if (lien.value == demandeId) 'suivis/${lien.key}/etat': etat.name,
+    });
+  }
+
   /// Enregistre la position du chauffeur (à chaque relevé GPS).
   Future<void> publierPosition(String trajetId, double lat, double lng) =>
       _firebaseService.majPosition(trajetId, {
