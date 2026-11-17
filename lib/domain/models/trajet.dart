@@ -1,10 +1,9 @@
 import 'lieu.dart';
 
-/// Un passager que le conducteur a accepté sur son trajet.
+/// Passager accepté sur un trajet.
 ///
-/// On garde une copie des points de ramassage et de dépose (et non une
-/// simple référence à la demande) : l'itinéraire principal du conducteur
-/// doit rester stable même si la demande d'origine change ou disparaît.
+/// Garde une copie du ramassage et de la dépose : l'itinéraire du chauffeur
+/// ne dépend plus de la demande d'origine.
 class PassagerAccepte {
   final String demandeId;
   final Lieu depart;
@@ -18,6 +17,7 @@ class PassagerAccepte {
     required this.nbPersonnes,
   });
 
+  /// Conversion vers la base de données.
   Map<String, Object?> toMap() => {
     'demandeId': demandeId,
     'depart': depart.toMap(),
@@ -25,6 +25,7 @@ class PassagerAccepte {
     'nbPersonnes': nbPersonnes,
   };
 
+  /// Conversion depuis la base de données.
   factory PassagerAccepte.fromMap(Map<Object?, Object?> map) => PassagerAccepte(
     demandeId: map['demandeId'] as String,
     depart: Lieu.fromMap(Map<Object?, Object?>.from(map['depart'] as Map)),
@@ -33,15 +34,16 @@ class PassagerAccepte {
   );
 }
 
-/// Cycle de vie d'un trajet. Le suivi en direct et le lien partageable ne
-/// fonctionnent qu'en « enCours » (démarrer = consentement du chauffeur au
-/// suivi) ; après « termine », le lien reste lisible 15 minutes.
+/// Étapes d'un trajet : planifié, en cours (après Démarrer), terminé.
+///
+/// Cahier : le suivi et le lien partagé ne fonctionnent qu'en cours ; le lien
+/// reste lisible 15 minutes après la fin.
 enum StatutTrajet { planifie, enCours, termine }
 
-/// Dernière position publiée par le chauffeur pendant un trajet en cours.
+/// Dernière position GPS publiée par le chauffeur pendant le trajet.
 ///
-/// Stockée dans un nœud séparé (`positions/{trajetId}`), lisible publiquement
-/// par la page de suivi, et qui ne contient jamais les adresses du trajet.
+/// Stockée à part dans `positions/{trajetId}` : la page de suivi publique la
+/// lit sans jamais accéder aux adresses du trajet.
 class PositionChauffeur {
   final double lat;
   final double lng;
@@ -53,6 +55,7 @@ class PositionChauffeur {
     required this.majLe,
   });
 
+  /// Conversion depuis la base de données.
   factory PositionChauffeur.fromMap(Map<Object?, Object?> map) =>
       PositionChauffeur(
         lat: (map['lat'] as num).toDouble(),
@@ -61,20 +64,20 @@ class PositionChauffeur {
       );
 }
 
+/// Trajet publié par un chauffeur.
 class Trajet {
   final String id;
   final Lieu depart;
   final Lieu arrivee;
   final DateTime dateHeure;
 
-  /// Places encore libres (déjà diminué des passagers acceptés).
+  /// Places encore libres (diminue à chaque passager accepté).
   final int placesDisponibles;
 
-  /// Passagers acceptés, dans l'ordre d'acceptation. Détermine l'itinéraire
-  /// principal : chaque acceptation ajoute un ramassage et une dépose.
+  /// Passagers acceptés, dans l'ordre d'acceptation.
   final List<PassagerAccepte> passagersAcceptes;
 
-  /// Statut du trajet (planifié par défaut).
+  /// Étape du trajet (planifié par défaut).
   final StatutTrajet statut;
 
   /// Début réel (bouton Démarrer) et fin réelle (bouton Terminer).
@@ -94,22 +97,22 @@ class Trajet {
     this.finLe,
   });
 
+  /// Raccourcis sur [statut].
   bool get enCours => statut == StatutTrajet.enCours;
   bool get termine => statut == StatutTrajet.termine;
 
-  /// Points de l'itinéraire principal, dans l'ordre : départ du conducteur,
-  /// puis pour chaque passager accepté son ramassage et sa dépose, puis
-  /// l'arrivée. Sans passager, c'est simplement `[départ, arrivée]`.
+  /// Arrêts de l'itinéraire principal : départ, puis ramassage et dépose de
+  /// chaque passager accepté (ordre d'acceptation), puis arrivée.
   ///
-  /// Implémentation volontairement simple (ordre d'acceptation) : l'ordre
-  /// optimal des arrêts pourra être amélioré plus tard.
+  /// Première version : les arrêts ne sont pas encore réordonnés pour
+  /// raccourcir le trajet.
   List<Lieu> get pointsItineraire => [
     depart,
     for (final p in passagersAcceptes) ...[p.depart, p.arrivee],
     arrivee,
   ];
 
-  /// Copie modifiée : sert à appliquer une acceptation localement.
+  /// Copie du trajet avec certains champs changés.
   Trajet copyWith({
     int? placesDisponibles,
     List<PassagerAccepte>? passagersAcceptes,
@@ -160,8 +163,8 @@ class Trajet {
     finLe: map['finLe'] is String ? DateTime.parse(map['finLe'] as String) : null,
   );
 
-  /// Firebase peut renvoyer une liste soit comme `List`, soit comme `Map`
-  /// indexée (ou `null` si le champ n'existe pas). On couvre les trois cas.
+  /// Lit la liste des passagers acceptés. Firebase peut la renvoyer en
+  /// `List`, en `Map` indexée, ou `null` si le champ n'existe pas.
   static List<PassagerAccepte> _lirePassagers(Object? brut) {
     final Iterable<Object?> valeurs;
     if (brut is List) {

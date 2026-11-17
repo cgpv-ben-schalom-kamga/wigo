@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../domain/models/erreur_localisation.dart';
 
 /// Accès à la position de l'appareil (permission comprise).
+/// Source : https://pub.dev/packages/geolocator
 class LocalisationService {
   /// Lit la position une seule fois.
   ///
@@ -21,8 +22,8 @@ class LocalisationService {
       );
       return (lat: position.latitude, lng: position.longitude);
     } on TimeoutException {
-      // Pas de fix GPS a temps (interieur, premier demarrage du capteur) :
-      // on se rabat sur la derniere position connue si elle existe.
+      // Pas de position GPS à temps (intérieur, capteur froid) : on prend la
+      // dernière position connue si elle existe.
       final derniere = await Geolocator.getLastKnownPosition();
       if (derniere != null) {
         return (lat: derniere.latitude, lng: derniere.longitude);
@@ -31,8 +32,8 @@ class LocalisationService {
     }
   }
 
-  /// Vérifie service + permission (demandée au moment de l'appel). Lance une
-  /// [ErreurLocalisation] si la position n'est pas accessible.
+  /// Vérifie que la localisation est active et autorisée (demande la
+  /// permission si besoin). Lance une [ErreurLocalisation] sinon.
   Future<void> _verifierPermission() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw const ErreurLocalisation(CauseLocalisation.serviceDesactive);
@@ -51,8 +52,8 @@ class LocalisationService {
     }
   }
 
-  /// Flux de positions pendant un trajet en cours (suivi en direct). Un
-  /// relevé est émis quand l'appareil a bougé d'au moins 15 m.
+  /// Positions successives pendant un trajet en cours : un relevé chaque
+  /// fois que l'appareil a bougé d'au moins 15 m.
   Stream<({double lat, double lng})> fluxPositions() async* {
     await _verifierPermission();
     yield* Geolocator.getPositionStream(

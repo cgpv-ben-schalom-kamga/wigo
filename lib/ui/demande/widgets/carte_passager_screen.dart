@@ -13,12 +13,11 @@ import '../../core/themes/app_theme.dart';
 import '../../core/widgets/carte_wigo.dart';
 import '../view_models/carte_passager_view_model.dart';
 
-/// Vue passager de l'onglet Carte (embarquée dans [CarteScreen]).
+/// Vue passager de l'onglet Carte (affichée dans [CarteScreen]).
 ///
-/// Le passager choisit une de ses demandes et voit uniquement sa propre route.
-/// Dès qu'un chauffeur l'accepte, le marqueur du chauffeur et son itinéraire
-/// apparaissent, avec l'heure estimée au point de ramassage ; toucher le
-/// marqueur ouvre une bulle, et une carte de suivi en bas propose d'appeler.
+/// Le passager choisit une de ses demandes et voit sa route. Quand un
+/// chauffeur l'accepte, son marqueur et son itinéraire apparaissent, avec une
+/// carte de suivi en bas (Message, Appeler, Partager le suivi).
 class CartePassagerView extends StatefulWidget {
   const CartePassagerView({super.key});
 
@@ -30,8 +29,10 @@ class _CartePassagerViewState extends State<CartePassagerView> {
   late final CartePassagerViewModel _vm;
   final _carteCtrl = MapController();
   int _dernierRecadrage = -1;
+  /// Vrai quand la bulle du chauffeur est ouverte.
   bool _bulleChauffeur = false;
 
+  /// Crée le view model et recadre la carte quand les points changent.
   @override
   void initState() {
     super.initState();
@@ -52,7 +53,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     super.dispose();
   }
 
-  /// Cadre la route du passager ; si un chauffeur est là, l'inclut aussi.
+  /// Cadre la caméra sur la route du passager (et le chauffeur s'il est là).
   void _recadrer() {
     final pts = <LatLng>[..._vm.traceMoi];
     final pos = _vm.positionChauffeur;
@@ -69,6 +70,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     } catch (_) {}
   }
 
+  /// Heure au format « 08:05 ».
   String _hhmm(DateTime d) =>
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
@@ -114,6 +116,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     );
   }
 
+  /// Menu déroulant en haut pour choisir une de ses demandes.
   Widget _selecteurDemande() {
     if (_vm.chargementDemandes) {
       return const Positioned(
@@ -163,6 +166,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     );
   }
 
+  /// Badge « En direct » quand la position du chauffeur est suivie.
   Widget _badgeDirect() => Positioned(
     top: 66,
     left: 8,
@@ -204,6 +208,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     ),
   );
 
+  /// Carte : route du passager, et chauffeur accepté s'il y en a un.
   Widget _carte() {
     final d = _vm.demandeChoisie;
     final polylignes = <Polyline>[];
@@ -277,7 +282,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
       point: pos,
       width: 230,
       height: 120,
-      // topCenter : le widget entier est placé au-dessus du point.
+      // topCenter : la bulle entière est placée au-dessus du point.
       alignment: Alignment.topCenter,
       child: Align(
         alignment: Alignment.bottomCenter,
@@ -463,6 +468,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
   }
 
   /// Crée (ou réutilise) le lien de suivi et l'affiche avec un bouton Copier.
+  /// Source : https://api.flutter.dev/flutter/services/Clipboard-class.html
   Future<void> _partager() async {
     final lien = await _vm.creerLienSuivi();
     if (!mounted || lien == null) return;
@@ -509,14 +515,15 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     );
   }
 
+  /// Appeler le chauffeur : message temporaire (pas encore de numéro au
+  /// modèle ; à brancher avec url_launcher et un lien tel:).
   void _appeler() {
-    // Le numéro du chauffeur n'est pas encore au modèle : url_launcher (tel:)
-    // sera branché quand il y sera.
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Appel du chauffeur — à venir')),
     );
   }
 
+  /// Messagerie : message temporaire (le chat viendra en dernier).
   void _message() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Messagerie — à venir')),

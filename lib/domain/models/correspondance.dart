@@ -4,10 +4,10 @@ import 'trajet.dart';
 /// Couleur d'un détour, selon les minutes ajoutées au trajet du conducteur.
 enum CouleurDetour { vert, orange, rouge }
 
-/// Seuils du matching.
+/// Seuils du matching, en minutes.
 ///
-/// PROVISOIRE : ces valeurs viendront plus tard du nœud `parametres`
-/// (cahier : écart max 15 min et détour max 20 min proposés, à confirmer).
+/// Cahier : écart max 15 min et détour max 20 min (proposés, à confirmer).
+/// Ils viendront plus tard du nœud `parametres`.
 class ParametresMatching {
   const ParametresMatching({this.ecartMaxMin = 15, this.detourMaxMin = 20});
 
@@ -18,8 +18,8 @@ class ParametresMatching {
   final int detourMaxMin;
 }
 
-/// Une demande de passager compatible avec un trajet, et les mesures qui
-/// servent à la classer et à la colorer.
+/// Une demande compatible avec un trajet, avec les mesures qui servent à la
+/// classer et à la colorer.
 class Correspondance {
   const Correspondance({
     required this.demande,
@@ -31,25 +31,24 @@ class Correspondance {
 
   final Demande demande;
 
-  /// Écart absolu, en minutes, entre l'heure estimée et l'heure souhaitée :
-  /// heure de ramassage pour une demande « départ », heure de dépose pour
-  /// une demande « arrivée ».
+  /// Écart en minutes entre l'heure estimée et l'heure souhaitée (ramassage
+  /// pour une demande « départ », dépose pour une demande « arrivée »).
   final int ecartMin;
 
-  /// Minutes ajoutées au trajet du conducteur par le ramassage et la dépose
-  /// (trajet avec le passager moins trajet direct ; jamais négatif).
+  /// Minutes ajoutées au trajet du chauffeur : trajet avec le passager moins
+  /// trajet direct (jamais négatif).
   final int detourMin;
 
-  /// Heure estimée à laquelle le conducteur atteint le point de ramassage.
+  /// Heure estimée d'arrivée du chauffeur au ramassage.
   final DateTime ramassageEstime;
 
   /// Heure estimée à laquelle le passager est déposé.
   final DateTime deposeEstimee;
 
-  /// Tranche d'écart du cahier : 0 = 0-5 min, 1 = 6-10 min, 2 = 11 min et plus.
+  /// Tranche d'écart : 0 = 0-5 min, 1 = 6-10 min, 2 = 11 min et plus (cahier).
   int get trancheEcart => ecartMin <= 5 ? 0 : (ecartMin <= 10 ? 1 : 2);
 
-  /// Code couleur du cahier : vert 0-5 min, orange 6-10 min, rouge au-delà.
+  /// Couleur du détour : vert 0-5 min, orange 6-10 min, rouge au-delà (cahier).
   CouleurDetour get couleur => switch (detourMin) {
     <= 5 => CouleurDetour.vert,
     <= 10 => CouleurDetour.orange,
@@ -57,8 +56,8 @@ class Correspondance {
   };
 }
 
-/// Symétrique de [Correspondance], côté passager : un trajet de conducteur
-/// compatible avec une demande, et les mesures qui servent à le classer.
+/// Même chose côté passager : un trajet compatible avec une demande.
+/// Les champs ont le même sens que dans [Correspondance].
 class CorrespondanceTrajet {
   const CorrespondanceTrajet({
     required this.trajet,

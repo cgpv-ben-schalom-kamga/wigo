@@ -10,17 +10,13 @@ import '../ui/trajet/widgets/correspondances_screen.dart';
 import '../ui/carte/widgets/carte_screen.dart';
 import '../ui/demande/widgets/publier_demande_screen.dart';
 
-/// Navigateur racine : les écrans poussés avec cette clé couvrent la barre
-/// du bas (formulaire plein écran).
+/// Navigateur racine de l'application.
 final _cleRacine = GlobalKey<NavigatorState>();
 
-/// Routeur de l'application.
-///
-/// Une barre de navigation à 4 onglets (Accueil, Trajets, Demande, Carte) via
-/// StatefulShellRoute : chaque onglet garde son état. Les écrans de détail
-/// d'un onglet (passagers compatibles d'un trajet) s'empilent dans l'onglet,
-/// la barre reste visible ; le formulaire de publication, lui, est poussé
-/// par-dessus la barre.
+/// Routeur de l'application : 4 onglets (Accueil, Trajets, Demande, Carte)
+/// qui gardent chacun leur état. Les écrans ouverts depuis un onglet
+/// s'empilent dedans, donc la barre du bas reste toujours visible.
+/// Source : https://pub.dev/documentation/go_router/latest/go_router/StatefulShellRoute-class.html
 final router = GoRouter(
   navigatorKey: _cleRacine,
   initialLocation: '/accueil',
@@ -48,7 +44,7 @@ final router = GoRouter(
                   builder: (context, state) =>
                       CorrespondancesScreen(trajet: state.extra! as Trajet),
                 ),
-                // Formulaire dans l'onglet Trajets : la barre reste visible.
+                // Formulaire de publication, dans l'onglet Trajets.
                 GoRoute(
                   path: 'publier',
                   builder: (context, state) => const PublierTrajetScreen(),
@@ -67,7 +63,7 @@ final router = GoRouter(
         ),
         StatefulShellBranch(
           routes: [
-            // Onglet Carte unique : sélecteur Chauffeur / Passager en haut.
+            // Onglet Carte : sélecteur Chauffeur / Passager en haut.
             GoRoute(
               path: '/carte',
               builder: (context, state) => const CarteScreen(),

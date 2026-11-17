@@ -9,10 +9,8 @@ import '../../../domain/services/matching_service.dart';
 import '../../core/themes/app_theme.dart';
 import '../view_models/correspondances_view_model.dart';
 
-/// Écran du conducteur : les demandes de passagers compatibles avec un de
-/// ses trajets, classées de la meilleure à la moins bonne, avec le code
-/// couleur du détour (vert 0-5 min, orange 6-10, rouge au-delà) et un bouton
-/// Accepter sur chaque carte.
+/// Passagers compatibles avec un trajet, du meilleur au moins bon, avec la
+/// couleur du détour et un bouton Accepter.
 class CorrespondancesScreen extends StatefulWidget {
   const CorrespondancesScreen({super.key, required this.trajet});
 
@@ -42,15 +40,18 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
     super.dispose();
   }
 
+  /// Heure au format « 08:05 ».
   String _hhmm(DateTime d) =>
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
+  /// Couleur d'affichage d'un détour.
   Color _couleur(CouleurDetour c) => switch (c) {
     CouleurDetour.vert => WigoCouleurs.vert,
     CouleurDetour.orange => WigoCouleurs.orange,
     CouleurDetour.rouge => const Color(0xFFE23B3B),
   };
 
+  /// Petit rond de couleur.
   Widget _pastille(Color couleur, {double taille = 10}) => Container(
     width: taille,
     height: taille,
@@ -102,6 +103,7 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
     );
   }
 
+  /// Légende des trois couleurs de détour.
   Widget _legende() => Padding(
     padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
     child: Row(
@@ -115,6 +117,7 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
     ),
   );
 
+  /// Un élément de la légende.
   Widget _itemLegende(Color c, String texte) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -131,6 +134,7 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
     ],
   );
 
+  /// Carte d'un passager compatible avec son bouton Accepter.
   Widget _carte(Correspondance c) {
     final d = c.demande;
     final couleur = _couleur(c.couleur);

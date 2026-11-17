@@ -12,9 +12,9 @@ import '../../core/widgets/carte_wigo.dart';
 import '../../core/widgets/champ_lieu.dart';
 import '../view_models/publier_demande_view_model.dart';
 
-/// Écran de demande d'un passager, centré sur la carte : départ → marqueur +
-/// centrage, destination → tracé automatique. Le formulaire (type d'heure,
-/// date, heure, personnes) reste en bas.
+/// Écran « Je cherche un trajet », centré sur la carte : le départ place un
+/// marqueur et centre la carte, la destination affiche le tracé. Le
+/// formulaire (partir à / arriver à, date, heure, personnes) reste en bas.
 class PublierDemandeScreen extends StatefulWidget {
   const PublierDemandeScreen({super.key});
 
@@ -33,8 +33,10 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
   DateTime? _date;
   TimeOfDay? _heure;
 
+  /// Dernier cadrage appliqué : on ne recadre que si les points changent.
   String _dernierRecadrage = '';
 
+  /// Crée le view model et recadre la carte à chaque changement.
   @override
   void initState() {
     super.initState();
@@ -46,6 +48,7 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     _viewModel.addListener(_recadrer);
   }
 
+  /// Libère les contrôleurs et le view model à la fermeture de l'écran.
   @override
   void dispose() {
     _viewModel.removeListener(_recadrer);
@@ -55,6 +58,7 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     super.dispose();
   }
 
+  /// Cadre la caméra sur le tracé, ou centre sur le seul point connu.
   void _recadrer() {
     final dep = _viewModel.departPoint;
     final arr = _viewModel.arriveePoint;
@@ -84,6 +88,7 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     }
   }
 
+  /// Vérifie que le nombre de personnes est un entier entre 1 et le maximum.
   String? _validerPersonnes(String? valeur) {
     final n = int.tryParse(valeur ?? '');
     if (n == null || n < 1 || n > PublierDemandeViewModel.maxPersonnes) {
@@ -92,6 +97,7 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     return null;
   }
 
+  /// Ouvre le calendrier et mémorise la date choisie.
   Future<void> _choisirDate() async {
     FocusScope.of(context).unfocus();
     final choix = await showDatePicker(
@@ -104,6 +110,7 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     if (choix != null) setState(() => _date = choix);
   }
 
+  /// Ouvre l'horloge et mémorise l'heure choisie.
   Future<void> _choisirHeure() async {
     FocusScope.of(context).unfocus();
     final choix = await showTimePicker(
@@ -114,6 +121,7 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     if (choix != null) setState(() => _heure = choix);
   }
 
+  /// Valide le formulaire, publie la demande puis revient à l'écran précédent.
   Future<void> _publier() async {
     if (!_formKey.currentState!.validate()) return;
     final depart = _viewModel.depart;
@@ -125,6 +133,7 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
       );
       return;
     }
+    // Date et heure fusionnées en un seul DateTime.
     final heureSouhaitee = DateTime(
       _date!.year,
       _date!.month,
@@ -168,6 +177,7 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     );
   }
 
+  /// Carte avec le marqueur du départ, celui de l'arrivée et le tracé.
   Widget _carte() {
     final polylignes = <Polyline>[];
     if (_viewModel.trace.length >= 2) {
@@ -192,6 +202,7 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     );
   }
 
+  /// Carte blanche en haut avec les deux champs d'adresse.
   Widget _champsHaut() {
     return Positioned(
       top: 8,
@@ -227,6 +238,7 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
     );
   }
 
+  /// Formulaire du bas : type d'heure, date, heure, personnes et bouton.
   Widget _formulaireBas() {
     final libelleHeure =
         _typeHeure == TypeHeure.depart ? 'Partir à' : 'Arriver à';

@@ -4,10 +4,9 @@ import '../../core/themes/app_theme.dart';
 import '../../demande/widgets/carte_passager_screen.dart';
 import '../../trajet/widgets/carte_chauffeur_screen.dart';
 
-/// Onglet Carte : un sélecteur Chauffeur / Passager en haut (option A du
-/// cahier) bascule entre la vue chauffeur (itinéraire principal, passagers
-/// compatibles, acceptation) et la vue passager (sa route, suivi du chauffeur
-/// qui l'a acceptée). Chaque vue garde son état grâce à l'IndexedStack.
+/// Onglet Carte : un sélecteur Chauffeur / Passager en haut bascule entre
+/// les deux vues, qui gardent chacune leur état (IndexedStack).
+/// Choix « option A » validé sur la maquette.
 class CarteScreen extends StatefulWidget {
   const CarteScreen({super.key});
 
@@ -43,6 +42,7 @@ class _CarteScreenState extends State<CarteScreen> {
     );
   }
 
+  /// Sélecteur Chauffeur / Passager.
   Widget _selecteurRole() {
     return Material(
       elevation: 4,
@@ -61,6 +61,7 @@ class _CarteScreenState extends State<CarteScreen> {
     );
   }
 
+  /// Un bouton du sélecteur, coloré quand il est actif.
   Widget _segment(String libelle, int valeur, Color actif) {
     final estActif = _role == valeur;
     return Expanded(

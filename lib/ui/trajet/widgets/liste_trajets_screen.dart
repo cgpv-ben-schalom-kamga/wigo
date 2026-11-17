@@ -7,9 +7,8 @@ import '../../../domain/models/trajet.dart';
 import '../../core/themes/app_theme.dart';
 import '../view_models/liste_trajets_view_model.dart';
 
-/// Onglet Trajets, fidèle à la maquette : en-tête marine, cartes avec la
-/// frise départ → arrivée, date/heure et places, bouton Publier flottant.
-/// Toucher un trajet ouvre ses passagers compatibles.
+/// Onglet Trajets (maquette) : liste des trajets publiés, mise à jour en
+/// temps réel. Toucher un trajet ouvre ses passagers compatibles.
 class ListeTrajetsScreen extends StatefulWidget {
   const ListeTrajetsScreen({super.key});
 
@@ -20,6 +19,7 @@ class ListeTrajetsScreen extends StatefulWidget {
 class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
   late final ListeTrajetsViewModel _viewModel;
 
+  /// Crée le view model avec le repository injecté.
   @override
   void initState() {
     super.initState();
@@ -28,12 +28,14 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     );
   }
 
+  /// Libère le view model, ce qui annule l'écoute de Firebase.
   @override
   void dispose() {
     _viewModel.dispose();
     super.dispose();
   }
 
+  /// Date lisible : « Aujourd'hui · 08:30 », « Demain · … » ou « 5/11/2026 · … ».
   String _quand(DateTime d) {
     final now = DateTime.now();
     final h = d.hour.toString().padLeft(2, '0');
@@ -74,6 +76,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     );
   }
 
+  /// En-tête marine avec le nombre de trajets publiés.
   Widget _entete(BuildContext context) {
     final haut = MediaQuery.of(context).padding.top;
     final n = _viewModel.trajets.length;
@@ -111,6 +114,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     );
   }
 
+  /// Liste des trajets, ou message de chargement, d'erreur ou de liste vide.
   Widget _contenu() {
     if (_viewModel.chargement) {
       return const Center(child: CircularProgressIndicator());
@@ -129,6 +133,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     );
   }
 
+  /// Carte d'un trajet : départ → arrivée, date, passagers acceptés, places.
   Widget _carteTrajet(Trajet t) {
     final acceptes = t.passagersAcceptes.length;
     return Material(

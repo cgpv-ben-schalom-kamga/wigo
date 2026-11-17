@@ -25,6 +25,7 @@ class LieuRepository {
   static const _rayonM = 15000.0;
 
   /// Un jeton regroupe la saisie + le choix d'une adresse (facturation Google).
+  /// Source : https://developers.google.com/maps/documentation/places/web-service/session-tokens
   String _jeton = _nouveauJeton();
 
   static String _nouveauJeton() {
@@ -32,6 +33,7 @@ class LieuRepository {
     return List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
   }
 
+  /// Suggestions d'adresses pour [texte], autour de Victoriaville.
   Future<List<SuggestionLieu>> rechercher(String texte) =>
       _placesService.autocompleter(
         texte: texte,
@@ -73,8 +75,8 @@ class LieuRepository {
         lng: position.lng,
       );
     } catch (_) {
-      // Le geocodage inverse a echoue : les coordonnees restent valides,
-      // on met un libelle de repli que l'utilisateur peut corriger ensuite.
+      // Le géocodage inverse a échoué : on garde les coordonnées avec un
+      // libellé de repli que l'utilisateur peut corriger.
       libelle =
           'Ma position (${position.lat.toStringAsFixed(5)}, ${position.lng.toStringAsFixed(5)})';
     }

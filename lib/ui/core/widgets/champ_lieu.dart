@@ -6,6 +6,7 @@ import '../../../domain/models/suggestion_lieu.dart';
 
 /// Champ de saisie d'adresse avec suggestions Google.
 /// Le formulaire n'est valide que si une adresse a été choisie.
+/// Source : https://api.flutter.dev/flutter/widgets/RawAutocomplete-class.html
 class ChampLieu extends StatefulWidget {
   const ChampLieu({
     super.key,
@@ -39,20 +40,17 @@ class _ChampLieuState extends State<ChampLieu> {
   bool _chargement = false;
   int _requete = 0;
 
-  /// Texte de la dernière adresse choisie : on ne cherche plus tant qu'il n'a
-  /// pas changé.
+  /// Texte de la dernière adresse choisie (pas de recherche tant qu'il ne
+  /// change pas).
   String? _texteChoisi;
 
-  /// Vrai seulement tant que l'utilisateur tape : évite les suggestions qui
-  /// réapparaissent quand le champ reprend le focus tout seul.
+  /// Vrai seulement pendant que l'utilisateur tape.
   bool _saisieActive = false;
 
-  /// Vrai quand une vraie recherche a renvoyé zéro résultat : on affiche alors
-  /// un message sous le champ.
+  /// Vrai quand une recherche n'a rien trouvé (message sous le champ).
   bool _aucunResultat = false;
 
-  /// Contrôleur et focus possédés par le champ, pour pouvoir remplir le texte
-  /// et surveiller la perte de focus.
+  /// Contrôleur du texte et focus du champ.
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
@@ -70,15 +68,13 @@ class _ChampLieuState extends State<ChampLieu> {
     super.dispose();
   }
 
-  /// Quand le champ perd le focus (ouverture d'un sélecteur de date, tap
-  /// ailleurs), on quitte le mode saisie. Ainsi, quand le focus revient tout
-  /// seul après la fermeture du sélecteur, aucune suggestion ne se rouvre tant
-  /// que l'utilisateur n'a pas retapé quelque chose.
+  /// Quitte le mode saisie quand le champ perd le focus, pour que les
+  /// suggestions ne se rouvrent pas seules (ex. après le sélecteur de date).
   void _gererFocus() {
     if (!_focusNode.hasFocus) _saisieActive = false;
   }
 
-  /// Met à jour le drapeau « aucun résultat » sans rebuild inutile.
+  /// Met à jour l'indicateur « aucun résultat ».
   void _majAucunResultat(bool valeur) {
     if (_aucunResultat != valeur && mounted) {
       setState(() => _aucunResultat = valeur);
@@ -161,8 +157,8 @@ class _ChampLieuState extends State<ChampLieu> {
     }
   }
 
-  /// Message adapté à la cause ; si la permission est bloquée pour de bon,
-  /// le message propose d'ouvrir les paramètres de l'application.
+  /// Affiche un message selon la cause ; propose d'ouvrir les paramètres si
+  /// la permission est bloquée.
   void _afficherErreur(CauseLocalisation cause) {
     final message = switch (cause) {
       CauseLocalisation.serviceDesactive =>
@@ -245,8 +241,7 @@ class _ChampLieuState extends State<ChampLieu> {
           );
         },
         optionsViewBuilder: (context, onSelected, options) {
-          // Hors saisie active, on ne montre rien (évite la liste fantôme au
-          // retour du focus après un sélecteur de date).
+          // Hors saisie, pas de liste (évite qu'elle réapparaisse seule).
           if (!_saisieActive) return const SizedBox.shrink();
           return Align(
             alignment: Alignment.topLeft,

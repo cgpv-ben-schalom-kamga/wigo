@@ -11,11 +11,8 @@ import '../../../domain/models/lieu.dart';
 import '../../../domain/models/suggestion_lieu.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 
-/// État et logique de l'écran « Publier un trajet ».
-///
-/// Pilote aussi la carte de saisie : dès que le départ est choisi, un
-/// marqueur apparaît et la carte s'y centre ; dès que la destination l'est,
-/// le tracé de l'itinéraire s'affiche automatiquement.
+/// État et logique de l'écran « Publier un trajet », y compris la carte de
+/// saisie : marqueur du départ, puis tracé dès que la destination est choisie.
 class PublierTrajetViewModel extends ChangeNotifier {
 
   PublierTrajetViewModel({
@@ -52,33 +49,36 @@ class PublierTrajetViewModel extends ChangeNotifier {
   bool _chargementTrace = false;
   bool get chargementTrace => _chargementTrace;
 
-  /// Numéro du dernier calcul de tracé : un résultat périmé est ignoré.
+  /// Numéro du dernier calcul de tracé (un résultat plus ancien est ignoré).
   int _calculTrace = 0;
 
+  /// Suggestions d'adresses pour [texte].
   Future<List<SuggestionLieu>> rechercherLieux(String texte) =>
       _lieuRepository.rechercher(texte);
+  /// Coordonnées de la suggestion choisie.
   Future<Lieu> choisirLieu(SuggestionLieu s) => _lieuRepository.choisir(s);
 
+  /// Lieu de la position actuelle (bouton « Utiliser ma position »).
   Future<Lieu> lieuActuel() => _lieuRepository.lieuActuel();
 
+  /// Ouvre les paramètres de l'app (permission de localisation refusée).
   Future<void> ouvrirParametres() => _lieuRepository.ouvrirParametres();
 
-  /// Appelé par le champ Départ : met à jour le marqueur et recalcule le
-  /// tracé si la destination est déjà connue.
+  /// Nouveau départ choisi (ou effacé) : met à jour le marqueur et le tracé.
   void majDepart(Lieu? lieu) {
     _depart = lieu;
     _recalculerTrace();
     notifyListeners();
   }
 
-  /// Appelé par le champ Destination : déclenche le tracé automatique.
+  /// Nouvelle destination choisie (ou effacée) : met à jour le tracé.
   void majArrivee(Lieu? lieu) {
     _arrivee = lieu;
     _recalculerTrace();
     notifyListeners();
   }
 
-  /// Recalcule le tracé départ → arrivée quand les deux points sont connus.
+  /// Calcule le tracé départ → arrivée quand les deux sont connus.
   Future<void> _recalculerTrace() async {
     if (_depart == null || _arrivee == null) {
       _trace = const [];
@@ -104,6 +104,7 @@ class PublierTrajetViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Convertit les points du service en [LatLng] pour la carte.
   List<LatLng> _versLatLng(List<({double lat, double lng})> pts) =>
       [for (final p in pts) LatLng(p.lat, p.lng)];
 

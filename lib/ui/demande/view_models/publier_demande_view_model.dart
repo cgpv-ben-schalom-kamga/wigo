@@ -9,10 +9,8 @@ import '../../../domain/models/suggestion_lieu.dart';
 import '../../../data/repositories/lieu_repository.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 
-/// État et logique de l'écran « Je cherche un trajet ».
-///
-/// Pilote aussi la carte de saisie : départ → marqueur + centrage,
-/// destination → tracé automatique de l'itinéraire souhaité.
+/// État et logique de l'écran « Je cherche un trajet », y compris la carte de
+/// saisie : marqueur du départ, puis tracé dès que la destination est choisie.
 class PublierDemandeViewModel extends ChangeNotifier {
   PublierDemandeViewModel({
     required this._demandeRepository,
@@ -53,29 +51,37 @@ class PublierDemandeViewModel extends ChangeNotifier {
   bool _chargementTrace = false;
   bool get chargementTrace => _chargementTrace;
 
+  /// Numéro du dernier calcul de tracé (un résultat plus ancien est ignoré).
   int _calculTrace = 0;
 
+  /// Suggestions d'adresses pour [texte].
   Future<List<SuggestionLieu>> rechercherLieux(String texte) =>
       _lieuRepository.rechercher(texte);
 
+  /// Coordonnées de la suggestion choisie.
   Future<Lieu> choisirLieu(SuggestionLieu s) => _lieuRepository.choisir(s);
 
+  /// Lieu de la position actuelle (bouton « Utiliser ma position »).
   Future<Lieu> lieuActuel() => _lieuRepository.lieuActuel();
 
+  /// Ouvre les paramètres de l'app (permission de localisation refusée).
   Future<void> ouvrirParametres() => _lieuRepository.ouvrirParametres();
 
+  /// Nouveau départ choisi (ou effacé) : met à jour le marqueur et le tracé.
   void majDepart(Lieu? lieu) {
     _depart = lieu;
     _recalculerTrace();
     notifyListeners();
   }
 
+  /// Nouvelle destination choisie (ou effacée) : met à jour le tracé.
   void majArrivee(Lieu? lieu) {
     _arrivee = lieu;
     _recalculerTrace();
     notifyListeners();
   }
 
+  /// Calcule le tracé départ → arrivée quand les deux sont connus.
   Future<void> _recalculerTrace() async {
     if (_depart == null || _arrivee == null) {
       _trace = const [];
@@ -101,6 +107,7 @@ class PublierDemandeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Convertit les points du service en [LatLng] pour la carte.
   List<LatLng> _versLatLng(List<({double lat, double lng})> pts) =>
       [for (final p in pts) LatLng(p.lat, p.lng)];
 

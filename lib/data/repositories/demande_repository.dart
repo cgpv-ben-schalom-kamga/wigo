@@ -18,7 +18,7 @@ class DemandeRepository {
         .toList(),
   );
 
-  /// Marque une demande comme jumelée (après acceptation par un conducteur).
+  /// Marque une demande comme jumelée (acceptée par un chauffeur).
   Future<void> marquerJumelee(String id) =>
       _firebaseService.majStatutDemande(id, StatutDemande.jumelee.name);
 }

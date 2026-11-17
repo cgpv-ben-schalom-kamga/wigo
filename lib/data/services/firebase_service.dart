@@ -1,12 +1,14 @@
 import 'package:firebase_database/firebase_database.dart';
 
+/// Accès à Firebase Realtime Database : trajets, demandes, positions des
+/// chauffeurs et liens de suivi.
+/// Source : https://firebase.google.com/docs/database/flutter/read-and-write
 class FirebaseDbService {
   final DatabaseReference _trajets = FirebaseDatabase.instance.ref('trajets');
   final DatabaseReference _demandes = FirebaseDatabase.instance.ref('demandes');
 
-  /// Position en direct des chauffeurs, par id de trajet. Nœud séparé des
-  /// trajets : lisible publiquement par la page de suivi sans exposer les
-  /// adresses.
+  /// Position en direct des chauffeurs, par id de trajet. Nœud à part pour
+  /// que la page de suivi publique ne lise jamais les adresses.
   final DatabaseReference _positions = FirebaseDatabase.instance.ref('positions');
 
   /// Liens de suivi partageables, par jeton (clé générée par push()).
@@ -66,18 +68,16 @@ class FirebaseDbService {
     return nouvelle.key!;
   }
 
-  /// Met à jour les champs d'un trajet existant (ex. après acceptation d'un
-  /// passager : places restantes et liste des passagers acceptés).
+  /// Met à jour les champs donnés d'un trajet existant.
   Future<void> majTrajet(String id, Map<String, Object?> data) =>
       _trajets.child(id).update(data);
 
-  /// Met à jour le statut d'une demande (ex. « jumelee » une fois acceptée).
+  /// Change le statut d'une demande (ex. « jumelee » une fois acceptée).
   Future<void> majStatutDemande(String id, String statut) =>
       _demandes.child(id).update({'statut': statut});
 
-  /// Écrit (ou met à jour) la position publique d'un trajet en cours, ainsi
-  /// que son statut et ses horodatages — tout ce dont la page de suivi a
-  /// besoin, et rien d'autre.
+  /// Écrit ou met à jour la position publique d'un trajet (position,
+  /// statut, heures de début et de fin).
   Future<void> majPosition(String trajetId, Map<String, Object?> data) =>
       _positions.child(trajetId).update(data);
 

@@ -1,19 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// Ossature de l'application : affiche l'onglet courant et la barre de
-/// navigation du bas. Material 3 met l'onglet actif en évidence (icône pleine
-/// et libellé surligné) à partir de [selectedIndex].
+/// Ossature de l'application : l'onglet courant et la barre du bas.
 class ScaffoldAvecNav extends StatelessWidget {
   const ScaffoldAvecNav({super.key, required this.navigationShell});
 
-  /// Fournie par StatefulShellRoute : connaît l'onglet courant et sait en
-  /// changer en gardant l'état de chacun.
+  /// Fournie par le routeur : connaît l'onglet courant et sait en changer.
   final StatefulNavigationShell navigationShell;
 
   void _allerA(int index) {
-    // Retoucher l'onglet déjà actif le ramène à sa racine (ferme les écrans
-    // empilés dans cet onglet).
+    // Retoucher l'onglet actif ramène à sa racine (ferme les écrans empilés).
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,

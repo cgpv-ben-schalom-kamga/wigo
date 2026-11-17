@@ -7,7 +7,8 @@ import "leaflet/dist/leaflet.css";
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 
-// Même fond que l'application (tuiles raster Mapbox) ; OSM en repli.
+// Même fond que l'application (tuiles Mapbox) ; OpenStreetMap sans jeton.
+// Source : https://react-leaflet.js.org/
 const TUILES = TOKEN
   ? `https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token=${TOKEN}`
   : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -15,6 +16,8 @@ const ATTRIBUTION = TOKEN
   ? '© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   : '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
+// Icônes HTML des marqueurs (style de l'app).
+// Source : https://leafletjs.com/reference.html#divicon
 const iconeDepart = L.divIcon({
   className: "",
   html: '<div class="pastille-depart"></div>',
@@ -48,9 +51,9 @@ function Cadrage({ points }) {
 }
 
 /**
- * Carte du suivi : le tronçon du passager (ramassage → dépose) en vert, et le
- * point du chauffeur quand une position est publiée. Toucher le point montre
- * seulement les infos publiques (prénom, véhicule).
+ * Carte du suivi : tronçon du passager (ramassage → dépose) en vert, et point
+ * du chauffeur quand une position est publiée. Le point affiche seulement le
+ * prénom et le véhicule.
  */
 export default function Carte({ trace, ramassage, depose, position, chauffeur }) {
   const points = trace.map(([lat, lng]) => [lat, lng]);

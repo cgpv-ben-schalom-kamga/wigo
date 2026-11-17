@@ -9,10 +9,8 @@ import '../../../domain/models/demande.dart';
 import '../../../domain/models/trajet.dart';
 import '../../../domain/services/matching_service.dart';
 
-/// Pour un trajet donné, écoute les demandes en temps réel et recalcule les
-/// correspondances à chaque changement. Permet aussi d'accepter un passager :
-/// le trajet est mis à jour (places, passagers acceptés, donc itinéraire
-/// principal) et la demande passe à « jumelée ».
+/// Demandes compatibles avec un trajet, recalculées à chaque changement des
+/// demandes. Permet aussi d'accepter un passager.
 class CorrespondancesViewModel extends ChangeNotifier {
   CorrespondancesViewModel({
     required this._trajet,
@@ -36,7 +34,10 @@ class CorrespondancesViewModel extends ChangeNotifier {
   /// Dernière liste de demandes reçue, pour recalculer après une acceptation.
   List<Demande> _demandes = const [];
 
+  /// Numéro du dernier calcul (un résultat plus ancien est ignoré).
   int _calcul = 0;
+
+  /// Vrai une fois l'écran fermé.
   bool _ferme = false;
 
   List<Correspondance> _correspondances = const [];
@@ -53,6 +54,7 @@ class CorrespondancesViewModel extends ChangeNotifier {
 
   Trajet get trajet => _trajet;
 
+  /// Relance le matching quand la liste des demandes change.
   Future<void> _surDemandes(List<Demande> demandes) async {
     _demandes = demandes;
     final id = ++_calcul;
@@ -70,6 +72,7 @@ class CorrespondancesViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Erreur de lecture des demandes.
   void _surErreur(Object _) {
     if (_ferme) return;
     _chargement = false;
@@ -77,8 +80,8 @@ class CorrespondancesViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Accepte le passager de [c] : persiste le trajet mis à jour, marque la
-  /// demande jumelée, puis recalcule la liste (places à jour, demande sortie).
+  /// Accepte le passager de [c] : enregistre le trajet mis à jour, marque la
+  /// demande jumelée, puis recalcule la liste.
   Future<void> accepter(Correspondance c) async {
     if (_enTraitement) return;
     final passager = PassagerAccepte(

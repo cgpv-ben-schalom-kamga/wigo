@@ -6,18 +6,21 @@ import { useEffect, useMemo, useState } from "react";
 import { onValue, ref } from "firebase/database";
 import { db } from "../../../lib/firebase";
 
-// Leaflet touche `window` : chargé seulement côté navigateur.
+// La carte (Leaflet) n'existe que dans le navigateur : chargée sans rendu serveur.
+// Source : https://nextjs.org/docs/app/guides/lazy-loading
 const Carte = dynamic(() => import("./Carte"), { ssr: false });
 
 /** Le lien reste lisible 15 minutes après la fin du trajet (cahier). */
 const GRACE_MS = 15 * 60 * 1000;
 
+/** Heure au format « 08:05 ». */
 function hhmm(iso) {
   if (!iso) return "";
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+/** Temps écoulé : « il y a 12 s » ou « il y a 3 min ». */
 function ilYA(iso, maintenant) {
   if (!iso) return "";
   const s = Math.max(0, Math.round((maintenant - new Date(iso).getTime()) / 1000));
@@ -26,12 +29,8 @@ function ilYA(iso, maintenant) {
 }
 
 /**
- * États possibles du lien, calculés à partir de `positions/{trajetId}` :
- * - introuvable : jeton inconnu
- * - attente     : le chauffeur n'a pas encore démarré (pas de consentement)
- * - enCours     : position publiée en direct
- * - termine     : trajet fini, résumé visible pendant 15 min
- * - expire      : plus de 15 min après la fin
+ * État du lien d'après `positions/{trajetId}` :
+ * attente (pas encore démarré), enCours, termine (15 min) ou expire.
  */
 function etatDu(position, maintenant) {
   if (!position || !position.statut || position.statut === "planifie") return "attente";
@@ -43,19 +42,21 @@ function etatDu(position, maintenant) {
   return "attente";
 }
 
+/** Page publique de suivi : lit le suivi, puis la position en direct. */
 export default function PageSuivi() {
   const { token } = useParams();
   const [suivi, setSuivi] = useState(undefined); // undefined = chargement, null = introuvable
   const [position, setPosition] = useState(null);
   const [maintenant, setMaintenant] = useState(() => Date.now());
 
-  // Horloge : fait vivre « il y a X s » et l'expiration à 15 min.
+  // Horloge : met à jour « il y a X s » et l'expiration à 15 min.
   useEffect(() => {
     const t = setInterval(() => setMaintenant(Date.now()), 5000);
     return () => clearInterval(t);
   }, []);
 
-  // 1) Le suivi (statique) : tronçon, tracé, infos publiques du chauffeur.
+  // 1) Le suivi : tronçon, tracé, infos publiques du chauffeur.
+  // Source : https://firebase.google.com/docs/database/web/read-and-write
   useEffect(() => {
     if (!token) return;
     return onValue(ref(db, `suivis/${token}`), (snap) => {

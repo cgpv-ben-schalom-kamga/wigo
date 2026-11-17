@@ -1,26 +1,23 @@
 import '../../domain/models/lieu.dart';
 import '../services/firebase_service.dart';
 
-/// Liens de suivi partageables à un tiers.
+/// Création des liens de suivi qu'un passager partage à un proche.
 ///
-/// Un suivi ne contient que ce que le tiers a le droit de voir (cahier) : le
-/// tronçon du passager (ramassage → dépose) et son tracé, l'id du trajet pour
-/// lire la position publique, et des infos publiques sur le chauffeur
-/// (prénom, véhicule). Jamais les adresses complètes du trajet du chauffeur,
-/// ni téléphone, ni plaque.
+/// Cahier : le lien ne contient que le tronçon du passager (ramassage →
+/// dépose) et des infos publiques du chauffeur (prénom, véhicule) ; jamais
+/// d'adresse complète, de téléphone ni de plaque.
 class SuiviRepository {
   SuiviRepository({required this._firebaseService});
 
   final FirebaseDbService _firebaseService;
 
-  /// Base de l'URL publique (page Next.js). Définie via --dart-define /
-  /// env.json : SUIVI_BASE_URL. Valeur par défaut pour le développement local.
+  /// Adresse de la page web de suivi (SUIVI_BASE_URL dans env.json).
   static const baseUrl = String.fromEnvironment(
     'SUIVI_BASE_URL',
     defaultValue: 'http://localhost:3000',
   );
 
-  /// Crée le suivi et retourne l'URL à partager.
+  /// Enregistre le suivi et retourne l'URL à partager.
   Future<String> creer({
     required String demandeId,
     required String trajetId,

@@ -4,9 +4,10 @@ import 'package:latlong2/latlong.dart';
 
 import '../themes/app_theme.dart';
 
-/// Fond de carte Mapbox commun à tous les écrans (saisie, carte chauffeur,
-/// carte passager). On lui passe un [MapController] pour piloter la caméra,
-/// et les tracés / marqueurs à dessiner.
+/// Carte commune à tous les écrans : fond Mapbox, tracés et marqueurs.
+/// Le [MapController] permet à l'écran de déplacer la caméra.
+/// Sources : https://docs.fleaflet.dev/
+///           https://docs.mapbox.com/api/maps/static-tiles/
 class CarteWigo extends StatelessWidget {
   const CarteWigo({
     super.key,
@@ -50,7 +51,7 @@ class CarteWigo extends StatelessWidget {
   }
 }
 
-/// Fabriques de marqueurs cohérentes avec la maquette.
+/// Marqueurs de départ et d'arrivée, au style de la maquette.
 abstract final class MarqueursWigo {
   /// Point de départ : pastille verte cerclée de blanc.
   static Marker depart(LatLng point) => Marker(

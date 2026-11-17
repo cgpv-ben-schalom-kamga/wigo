@@ -11,10 +11,9 @@ import '../../core/widgets/carte_wigo.dart';
 import '../../core/widgets/champ_lieu.dart';
 import '../view_models/publier_trajet_view_model.dart';
 
-/// Écran de publication d'un trajet, centré sur la carte : le départ fait
-/// apparaître un marqueur et y centre la carte, la destination déclenche le
-/// tracé automatique de l'itinéraire. Le formulaire (date, heure, places)
-/// reste en bas.
+/// Écran « Publier un trajet », centré sur la carte : le départ place un
+/// marqueur et centre la carte, la destination affiche le tracé. Le
+/// formulaire (date, heure, places) reste en bas.
 class PublierTrajetScreen extends StatefulWidget {
   const PublierTrajetScreen({super.key});
 
@@ -32,10 +31,10 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
   DateTime? _date;
   TimeOfDay? _heure;
 
-  /// Signature du dernier recadrage appliqué, pour ne recadrer que lorsque
-  /// les points ou le tracé changent (et pas à chaque notifyListeners).
+  /// Dernier cadrage appliqué : on ne recadre que si les points changent.
   String _dernierRecadrage = '';
 
+  /// Crée le view model et recadre la carte à chaque changement.
   @override
   void initState() {
     super.initState();
@@ -47,6 +46,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     _viewModel.addListener(_recadrer);
   }
 
+  /// Libère les contrôleurs et le view model à la fermeture de l'écran.
   @override
   void dispose() {
     _viewModel.removeListener(_recadrer);
@@ -56,8 +56,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     super.dispose();
   }
 
-  /// Recentre / ajuste la caméra selon les points connus. Protégé par
-  /// try/catch car la carte peut ne pas être prête au tout premier appel.
+  /// Cadre la caméra sur le tracé, ou centre sur le seul point connu.
   void _recadrer() {
     final dep = _viewModel.departPoint;
     final arr = _viewModel.arriveePoint;
@@ -91,12 +90,14 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     }
   }
 
+  /// Vérifie que le nombre de places est un entier entre 1 et 8.
   String? _validerPlaces(String? valeur) {
     final n = int.tryParse(valeur ?? '');
     if (n == null || n < 1 || n > 8) return 'Entre 1 et 8';
     return null;
   }
 
+  /// Ouvre le calendrier et mémorise la date choisie.
   Future<void> _choisirDate() async {
     FocusScope.of(context).unfocus();
     final choix = await showDatePicker(
@@ -109,6 +110,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     if (choix != null) setState(() => _date = choix);
   }
 
+  /// Ouvre l'horloge et mémorise l'heure choisie.
   Future<void> _choisirHeure() async {
     FocusScope.of(context).unfocus();
     final choix = await showTimePicker(
@@ -119,6 +121,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     if (choix != null) setState(() => _heure = choix);
   }
 
+  /// Valide le formulaire, publie le trajet puis revient à l'écran précédent.
   Future<void> _publier() async {
     if (!_formKey.currentState!.validate()) return;
     final depart = _viewModel.depart;
@@ -130,6 +133,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
       );
       return;
     }
+    // Date et heure fusionnées en un seul DateTime.
     final dateHeure = DateTime(
       _date!.year,
       _date!.month,
@@ -137,6 +141,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
       _heure!.hour,
       _heure!.minute,
     );
+    // Un trajet ne peut pas partir dans le passé.
     if (dateHeure.isBefore(DateTime.now())) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -180,6 +185,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     );
   }
 
+  /// Carte avec le marqueur du départ, celui de l'arrivée et le tracé.
   Widget _carte() {
     final polylignes = <Polyline>[];
     if (_viewModel.trace.length >= 2) {

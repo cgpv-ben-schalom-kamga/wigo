@@ -1,6 +1,7 @@
 import '../../domain/models/trajet.dart';
 import '../services/firebase_service.dart';
 
+/// Accès aux trajets : publication, lecture, acceptation et suivi.
 class TrajetRepository {
   TrajetRepository({required this._firebaseService});
 
@@ -18,9 +19,7 @@ class TrajetRepository {
         .toList(),
   );
 
-  /// Accepte [passager] sur [trajet] : diminue les places restantes, ajoute
-  /// le passager à la liste et persiste le trajet mis à jour. L'itinéraire
-  /// principal (via [Trajet.pointsItineraire]) s'en trouve recalculé côté UI.
+  /// Ajoute [passager] au trajet, retire ses places et enregistre.
   Future<void> accepterPassager(Trajet trajet, PassagerAccepte passager) {
     final maj = trajet.copyWith(
       placesDisponibles: trajet.placesDisponibles - passager.nbPersonnes,
@@ -29,8 +28,8 @@ class TrajetRepository {
     return _firebaseService.majTrajet(trajet.id, maj.toMap());
   }
 
-  /// Le chauffeur démarre son trajet : statut « en cours » + début. C'est son
-  /// consentement au suivi : la position commence à être publiée ensuite.
+  /// Passe le trajet « en cours » et ouvre sa position publique.
+  /// Cahier : appuyer sur Démarrer vaut consentement au suivi.
   Future<void> demarrer(Trajet trajet) async {
     final maintenant = DateTime.now();
     final maj = trajet.copyWith(
@@ -45,8 +44,8 @@ class TrajetRepository {
     });
   }
 
-  /// Le chauffeur termine son trajet : statut « terminé » + fin. La page de
-  /// suivi reste lisible 15 minutes après cette heure.
+  /// Passe le trajet « terminé » et note l'heure de fin (le lien de suivi
+  /// reste lisible 15 min après).
   Future<void> terminer(Trajet trajet) async {
     final maintenant = DateTime.now();
     final maj = trajet.copyWith(
@@ -60,7 +59,7 @@ class TrajetRepository {
     });
   }
 
-  /// Publie la position du chauffeur (appelé à chaque relevé GPS).
+  /// Enregistre la position du chauffeur (à chaque relevé GPS).
   Future<void> publierPosition(String trajetId, double lat, double lng) =>
       _firebaseService.majPosition(trajetId, {
         'lat': lat,

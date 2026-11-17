@@ -5,11 +5,10 @@ import '../models/demande.dart';
 import '../models/trajet.dart';
 import 'calcul_itineraire.dart';
 
-/// Croise un trajet de conducteur avec les demandes de passagers.
+/// Croise les trajets des chauffeurs avec les demandes des passagers.
 ///
-/// Dart pur : aucune dépendance à Flutter ni à Firebase, les durées de
-/// conduite viennent du port [CalculItineraire]. Testable avec des durées
-/// factices.
+/// Les durées de conduite viennent de [CalculItineraire] : Mapbox dans
+/// l'app, durées factices dans les tests.
 class MatchingService {
   MatchingService(
     this._itineraire, {
@@ -21,14 +20,9 @@ class MatchingService {
 
   /// Demandes compatibles avec [trajet], de la meilleure à la moins bonne.
   ///
-  /// 1. Filtre sans appel réseau : statut actif, non expirée, assez de
-  ///    places, heure souhaitée pas avant le départ du conducteur.
-  /// 2. Mesure : un appel pour le trajet direct (commun à toutes), puis un
-  ///    appel par demande pour `départ → ramassage → dépose → arrivée`.
-  /// 3. Seuils du cahier (écart max, détour max), puis tri.
-  ///
-  /// Une demande dont l'itinéraire échoue est ignorée, pour ne pas faire
-  /// échouer tout le calcul. [maintenant] sert aux tests.
+  /// Filtre d'abord sans réseau, mesure ensuite chaque demande (écart et
+  /// détour), garde celles sous les seuils du cahier, puis trie. Une demande
+  /// dont l'itinéraire échoue est ignorée. [maintenant] sert aux tests.
   Future<List<Correspondance>> pourTrajet(
     Trajet trajet,
     List<Demande> demandes, {
@@ -59,11 +53,8 @@ class MatchingService {
     return retenues;
   }
 
-  /// Filtre préalable, sans appel réseau.
-  ///
-  /// La dernière condition est sûre : ramassage et dépose ont lieu après le
-  /// départ du conducteur, donc une heure souhaitée antérieure au départ
-  /// (au-delà de la tolérance) donnerait toujours un écart trop grand.
+  /// Filtre sans appel réseau : demande active, non expirée, assez de
+  /// places, heure souhaitée pas trop avant le départ du chauffeur.
   bool _eligible(Trajet t, Demande d, DateTime now) {
     final plusTot = t.dateHeure.subtract(
       Duration(minutes: parametres.ecartMaxMin),
@@ -74,7 +65,7 @@ class MatchingService {
         !d.heureSouhaitee.isBefore(plusTot);
   }
 
-  /// Mesure détour et écart pour une demande ; null si l'itinéraire échoue.
+  /// Mesure l'écart et le détour d'une demande ; null si l'itinéraire échoue.
   Future<Correspondance?> _mesurer(Trajet t, Demande d, int directSec) async {
     final List<int> segments;
     try {
@@ -92,7 +83,7 @@ class MatchingService {
     final ramassage = t.dateHeure.add(Duration(seconds: segments[0]));
     final depose = ramassage.add(Duration(seconds: segments[1]));
 
-    // Un détour négatif (bizarrerie de routage) compte pour zéro.
+    // Un détour négatif (cas rare de routage) compte pour zéro.
     final detourMin = max(0, ((_somme(segments) - directSec) / 60).round());
 
     final reference = d.typeHeure == TypeHeure.depart ? ramassage : depose;
@@ -109,7 +100,7 @@ class MatchingService {
     );
   }
 
-  /// Ordre du cahier : tranche d'écart, puis plus petit détour, puis écart
+  /// Ordre de tri du cahier : tranche d'écart, plus petit détour, écart
   /// exact, puis publication la plus ancienne.
   static int _comparer(Correspondance a, Correspondance b) {
     final tranche = a.trancheEcart.compareTo(b.trancheEcart);
@@ -121,9 +112,8 @@ class MatchingService {
     return a.demande.creeLe.compareTo(b.demande.creeLe);
   }
 
-  /// Trajets de conducteurs compatibles avec [demande], du meilleur au moins
-  /// bon. Symétrique de [pourTrajet] : chaque trajet a son propre trajet
-  /// direct, donc un appel direct par trajet (pas de cache commun ici).
+  /// Trajets compatibles avec [demande], du meilleur au moins bon.
+  /// Même logique que [pourTrajet], vue du côté passager.
   Future<List<CorrespondanceTrajet>> pourDemande(
     Demande demande,
     List<Trajet> trajets, {
@@ -148,8 +138,8 @@ class MatchingService {
     return retenues;
   }
 
-  /// Filtre sans réseau : assez de places, heure souhaitée pas trop avant le
-  /// départ du conducteur.
+  /// Filtre sans appel réseau : assez de places, heure souhaitée pas trop
+  /// avant le départ du chauffeur.
   bool _trajetEligible(Trajet t, Demande d) {
     final plusTot = t.dateHeure.subtract(
       Duration(minutes: parametres.ecartMaxMin),
@@ -158,7 +148,7 @@ class MatchingService {
         !d.heureSouhaitee.isBefore(plusTot);
   }
 
-  /// Mesure détour et écart pour un trajet ; null si l'itinéraire échoue.
+  /// Mesure l'écart et le détour d'un trajet ; null si l'itinéraire échoue.
   Future<CorrespondanceTrajet?> _mesurerTrajet(Trajet t, Demande d) async {
     final List<int> direct;
     final List<int> segments;
@@ -191,7 +181,7 @@ class MatchingService {
     );
   }
 
-  /// Même ordre que [_comparer], départage final sur l'heure de départ.
+  /// Même ordre que [_comparer] ; départage final sur l'heure de départ.
   static int _comparerTrajet(CorrespondanceTrajet a, CorrespondanceTrajet b) {
     final tranche = a.trancheEcart.compareTo(b.trancheEcart);
     if (tranche != 0) return tranche;
@@ -202,6 +192,7 @@ class MatchingService {
     return a.trajet.dateHeure.compareTo(b.trajet.dateHeure);
   }
 
+  /// Somme d'une liste de durées.
   static int _somme(List<int> valeurs) =>
       valeurs.fold(0, (somme, v) => somme + v);
 }

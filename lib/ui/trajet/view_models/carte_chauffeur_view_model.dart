@@ -12,8 +12,7 @@ import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 import '../../../domain/services/matching_service.dart';
 
-/// Une correspondance enrichie du tracé de son itinéraire (route principale du
-/// chauffeur + ce passager inséré), prête à dessiner sur la carte.
+/// Passager compatible avec le tracé de l'itinéraire si on l'ajoute.
 class CorrespondanceTracee {
   const CorrespondanceTracee({required this.correspondance, required this.trace});
 
@@ -21,12 +20,10 @@ class CorrespondanceTracee {
   final List<LatLng> trace;
 }
 
-/// Carte du chauffeur : pour un trajet choisi, calcule son itinéraire
-/// principal (départ → ramassages/déposes des passagers acceptés → arrivée)
-/// et les passagers encore compatibles à afficher sur la carte.
-///
-/// Accepter un passager recalcule l'itinéraire principal, met à jour les
-/// places restantes et l'heure d'arrivée estimée, et persiste le tout.
+/// Carte du chauffeur : pour le trajet choisi, calcule l'itinéraire
+/// principal (via les passagers acceptés), l'heure d'arrivée et les
+/// passagers encore compatibles. Gère aussi l'acceptation et le suivi
+/// (Démarrer / Terminer).
 class CarteChauffeurViewModel extends ChangeNotifier {
   CarteChauffeurViewModel({
     required TrajetRepository trajetRepository,
@@ -55,10 +52,10 @@ class CarteChauffeurViewModel extends ChangeNotifier {
   /// Vrai quand la position est publiée en direct.
   bool get suiviActif => _gps != null;
 
+  /// Vrai une fois l'écran fermé.
   bool _ferme = false;
 
-  /// Numéro du dernier calcul : un résultat périmé (trajet changé entre-temps)
-  /// est ignoré.
+  /// Numéro du dernier calcul (un résultat plus ancien est ignoré).
   int _calcul = 0;
 
   List<Trajet> _trajets = const [];
@@ -74,7 +71,7 @@ class CarteChauffeurViewModel extends ChangeNotifier {
   List<PassagerAccepte> get passagersAcceptes =>
       _trajetChoisi?.passagersAcceptes ?? const [];
 
-  /// Tracé de l'itinéraire principal du chauffeur (via les passagers acceptés).
+  /// Tracé de l'itinéraire principal.
   List<LatLng> _routeBase = const [];
   List<LatLng> get routeBase => _routeBase;
 
@@ -95,35 +92,36 @@ class CarteChauffeurViewModel extends ChangeNotifier {
   bool _chargementCarte = false;
   bool get chargementCarte => _chargementCarte;
 
-  /// Vrai pendant qu'une acceptation est en cours (persistance + recalcul).
+  /// Vrai pendant une action (accepter, démarrer, terminer).
   bool _enTraitement = false;
   bool get enTraitement => _enTraitement;
 
   String? _erreur;
   String? get erreur => _erreur;
 
+  /// Nouvelle liste de trajets reçue de la base.
   void _surTrajets(List<Trajet> liste) {
     _trajets = liste;
     _chargementTrajets = false;
-    // Si le trajet choisi a été rafraîchi par la bd, on garde la version la
-    // plus récente sans relancer un calcul (le calcul suit l'acceptation).
+    // Le trajet choisi n'est pas recalculé ici (il l'est après une action).
     notifyListeners();
   }
 
+  /// Erreur de lecture des trajets.
   void _surErreurTrajets(Object _) {
     _chargementTrajets = false;
     _erreur = 'Impossible de charger les trajets.';
     notifyListeners();
   }
 
-  /// Sélectionne (ou désélectionne) un passager pour mettre en évidence son
-  /// itinéraire.
+  /// Sélectionne (ou désélectionne) un passager sur la carte.
   void selectionnerDemande(String? id) {
     _demandeSelectionnee = id;
     notifyListeners();
   }
 
-  /// Calcule l'itinéraire principal du trajet et les passagers compatibles.
+  /// Choisit un trajet : calcule son itinéraire principal, l'heure d'arrivée
+  /// et les passagers compatibles (avec leur tracé).
   Future<void> choisirTrajet(Trajet trajet) async {
     if (_trajetChoisi?.id != trajet.id) {
       await _gps?.cancel();
@@ -171,8 +169,8 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Accepte le passager de [correspondance] : persiste, puis recalcule
-  /// l'itinéraire principal, les places et l'heure d'arrivée.
+  /// Accepte un passager : enregistre, puis recalcule l'itinéraire, les
+  /// places et l'heure d'arrivée.
   Future<void> accepterDemande(Correspondance correspondance) async {
     final trajet = _trajetChoisi;
     if (trajet == null || _enTraitement) return;
@@ -195,7 +193,7 @@ class CarteChauffeurViewModel extends ChangeNotifier {
         passagersAcceptes: [...trajet.passagersAcceptes, passager],
       );
       _enTraitement = false;
-      // Recalcule route principale, ETA et liste compatible (places à jour).
+      // Recalcule l'itinéraire, l'heure d'arrivée et la liste (places à jour).
       await choisirTrajet(maj);
     } catch (e) {
       if (_ferme) return;
@@ -206,10 +204,10 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     }
   }
 
-  /// Démarre le trajet choisi : statut « en cours » en bd, puis publication
-  /// de la position GPS à chaque déplacement. Appuyer sur Démarrer est le
-  /// consentement du chauffeur au suivi (cahier) ; c'est aussi à partir de là
-  /// que le lien partagé par un passager devient actif.
+  /// Démarre le trajet : statut « en cours », puis envoi de la position GPS
+  /// à chaque déplacement.
+  /// Cahier : appuyer sur Démarrer vaut consentement au suivi ; le lien
+  /// partagé par un passager devient actif à ce moment.
   Future<void> demarrerTrajet() async {
     final trajet = _trajetChoisi;
     if (trajet == null || trajet.enCours || _enTraitement) return;
@@ -217,8 +215,8 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     _erreur = null;
     notifyListeners();
     try {
-      // Une première lecture vérifie la permission AVANT d'écrire le statut :
-      // si elle est refusée, le trajet ne passe pas « en cours » sans suivi.
+      // Lire la position d'abord vérifie la permission : si elle est refusée,
+      // le trajet ne passe pas « en cours ».
       final premiere = await _localisation.positionActuelle();
       await _trajetRepository.demarrer(trajet);
       await _trajetRepository.publierPosition(
@@ -246,7 +244,7 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Termine le trajet : coupe le GPS, statut « terminé » + heure de fin.
+  /// Termine le trajet : coupe le GPS, statut « terminé » et heure de fin.
   Future<void> terminerTrajet() async {
     final trajet = _trajetChoisi;
     if (trajet == null || !trajet.enCours || _enTraitement) return;
@@ -268,8 +266,8 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Points du tracé « aperçu » d'un candidat : itinéraire principal actuel
-  /// avec le candidat inséré juste avant l'arrivée.
+  /// Arrêts de l'aperçu d'un candidat : itinéraire actuel avec le candidat
+  /// ajouté avant l'arrivée.
   List<Lieu> _pointsAvecCandidat(Trajet trajet, Correspondance c) => [
     trajet.depart,
     for (final p in trajet.passagersAcceptes) ...[p.depart, p.arrivee],
@@ -278,6 +276,7 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     trajet.arrivee,
   ];
 
+  /// Convertit les points du service en [LatLng] pour la carte.
   List<LatLng> _versLatLng(List<({double lat, double lng})> pts) =>
       [for (final p in pts) LatLng(p.lat, p.lng)];
 
