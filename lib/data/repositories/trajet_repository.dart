@@ -1,3 +1,4 @@
+import '../../domain/models/demande.dart';
 import '../../domain/models/trajet.dart';
 import '../services/firebase_service.dart';
 
@@ -18,6 +19,29 @@ class TrajetRepository {
         .map((e) => Trajet.fromMap(e.key, e.value))
         .toList(),
   );
+
+  /// Enregistre les champs modifiables d'un trajet (adresses, heure,
+  /// places). Les autres champs (passagers, statut) ne sont pas réécrits.
+  Future<void> modifierTrajet(Trajet trajet) =>
+      _firebaseService.majTrajet(trajet.id, {
+        'depart': trajet.depart.toMap(),
+        'arrivee': trajet.arrivee.toMap(),
+        'dateHeure': trajet.dateHeure.toIso8601String(),
+        'placesDisponibles': trajet.placesDisponibles,
+      });
+
+  /// Supprime un trajet avec sa position et ses liens de suivi, et remet ses
+  /// passagers en recherche, en une seule écriture.
+  /// Cahier : si le chauffeur annule avant le trajet, le passager redevient
+  /// disponible.
+  Future<void> supprimerTrajet(Trajet trajet) =>
+      _firebaseService.majMultiple({
+        'trajets/${trajet.id}': null,
+        'positions/${trajet.id}': null,
+        for (final jeton in trajet.liensSuivi.keys) 'suivis/$jeton': null,
+        for (final p in trajet.passagersAcceptes)
+          'demandes/${p.demandeId}/statut': StatutDemande.active.name,
+      });
 
   /// Ajoute un passager au trajet, retire ses places et enregistre.
   Future<void> accepterPassager(Trajet trajet, PassagerAccepte passager) {

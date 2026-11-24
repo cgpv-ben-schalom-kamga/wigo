@@ -6,10 +6,12 @@ import 'package:latlong2/latlong.dart';
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
 import '../../../data/services/localisation_service.dart';
+import '../../../data/services/navigation_service.dart';
 import '../../../domain/models/correspondance.dart';
 import '../../../domain/models/lieu.dart';
 import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
+import '../../../domain/services/lien_navigation.dart';
 import '../../../domain/services/matching_service.dart';
 
 /// Passager compatible avec le tracé de l'itinéraire si on l'ajoute.
@@ -31,6 +33,7 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     required MatchingService matchingService,
     required this._itineraire,
     required this._localisation,
+    required this._navigation,
   })  : _trajetRepository = trajetRepository,
         _matching = matchingService {
     _abonnement = trajetRepository.trajets().listen(
@@ -44,6 +47,7 @@ class CarteChauffeurViewModel extends ChangeNotifier {
   final MatchingService _matching;
   final CalculItineraire _itineraire;
   final LocalisationService _localisation;
+  final NavigationService _navigation;
   late final StreamSubscription<List<Trajet>> _abonnement;
 
   /// Abonnement au GPS pendant un trajet en cours (null sinon).
@@ -236,11 +240,30 @@ class CarteChauffeurViewModel extends ChangeNotifier {
           notifyListeners();
         },
       );
+      // Le chauffeur conduit avec Google Maps ; le suivi continue dans Wigo.
+      await ouvrirNavigation();
     } catch (e) {
       debugPrint('Démarrer : $e');
       _erreur = 'Impossible de démarrer le suivi (localisation refusée ?).';
     }
     _enTraitement = false;
+    notifyListeners();
+  }
+
+  /// Ouvre Google Maps avec les arrêts restants du trajet choisi (ordre de
+  /// Wigo), puis l'arrivée. Chauffeur seulement.
+  Future<void> ouvrirNavigation() async {
+    final t = _trajetChoisi;
+    if (t == null) return;
+    final ok = await _navigation.ouvrir(LienNavigation.googleMaps(t));
+    if (_ferme) return;
+    if (!ok) {
+      _erreur = 'Impossible d\'ouvrir Google Maps.';
+    } else if (LienNavigation.arretsRestants(t).length >
+        LienNavigation.maxArrets) {
+      _erreur = 'Google Maps n\'affiche que les '
+          '${LienNavigation.maxArrets} premiers arrêts.';
+    }
     notifyListeners();
   }
 

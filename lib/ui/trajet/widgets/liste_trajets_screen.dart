@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/repositories/trajet_repository.dart';
+import '../../../data/services/identite_service.dart';
 import '../../../domain/models/trajet.dart';
 import '../../core/themes/app_theme.dart';
 import '../view_models/liste_trajets_view_model.dart';
 
 /// Onglet Trajets (maquette) : liste des trajets publiés, mise à jour en
-/// temps réel. Toucher un trajet ouvre ses passagers compatibles.
+/// temps réel. Toucher un trajet ouvre ses passagers compatibles ; le menu ⋮
+/// permet de modifier ou supprimer ses propres trajets pas encore démarrés.
 class ListeTrajetsScreen extends StatefulWidget {
   const ListeTrajetsScreen({super.key});
 
@@ -25,6 +27,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     super.initState();
     _viewModel = ListeTrajetsViewModel(
       trajetRepository: context.read<TrajetRepository>(),
+      identite: context.read<IdentiteService>(),
     );
   }
 
@@ -179,10 +182,13 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
                       ],
                     ),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 14),
-                    child: Icon(Icons.chevron_right, color: Color(0xFF9AA6B6)),
-                  ),
+                  if (_viewModel.gerable(t))
+                    _menuTrajet(t)
+                  else
+                    const Padding(
+                      padding: EdgeInsets.only(top: 14),
+                      child: Icon(Icons.chevron_right, color: Color(0xFF9AA6B6)),
+                    ),
                 ],
               ),
               const SizedBox(height: 13),
@@ -235,6 +241,63 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Menu ⋮ d'un de ses trajets : Modifier ou Supprimer.
+  Widget _menuTrajet(Trajet t) => PopupMenuButton<String>(
+    tooltip: 'Gérer le trajet',
+    icon: const Icon(Icons.more_vert, color: Color(0xFF64748B)),
+    enabled: !_viewModel.enTraitement,
+    onSelected: (choix) {
+      if (choix == 'modifier') {
+        context.push('/trajets/publier', extra: t);
+      } else {
+        _confirmerSuppression(t);
+      }
+    },
+    itemBuilder: (_) => const [
+      PopupMenuItem(value: 'modifier', child: Text('Modifier')),
+      PopupMenuItem(value: 'supprimer', child: Text('Supprimer')),
+    ],
+  );
+
+  /// Demande confirmation, puis supprime le trajet.
+  /// Cahier : les opérations critiques demandent toujours une confirmation.
+  Future<void> _confirmerSuppression(Trajet t) async {
+    final n = t.passagersAcceptes.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer ce trajet ?'),
+        content: Text(
+          n == 0
+              ? 'Cette action est définitive.'
+              : 'Cette action est définitive. $n passager${n > 1 ? 's' : ''} '
+                  'accepté${n > 1 ? 's' : ''} redeviendr${n > 1 ? 'ont' : 'a'} '
+                  'disponible${n > 1 ? 's' : ''} pour un autre chauffeur.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFC62B2B),
+              minimumSize: const Size(0, 40),
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final erreur = await _viewModel.supprimer(t);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(erreur ?? 'Trajet supprimé.')),
     );
   }
 

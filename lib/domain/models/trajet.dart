@@ -100,6 +100,10 @@ class Trajet {
   /// Liens de suivi créés sur ce trajet
   final Map<String, String> liensSuivi;
 
+  /// Identifiant provisoire du téléphone qui a publié le trajet (en attendant
+  /// les comptes) ; null pour les anciens trajets.
+  final String? chauffeurId;
+
   /// Constructeur
   const Trajet({
     required this.id,
@@ -112,6 +116,7 @@ class Trajet {
     this.debutLe,
     this.finLe,
     this.liensSuivi = const {},
+    this.chauffeurId,
   });
 
   /// Raccourcis sur [statut].
@@ -127,6 +132,9 @@ class Trajet {
 
   /// Copie du trajet avec certains champs changés.
   Trajet copyWith({
+    Lieu? depart,
+    Lieu? arrivee,
+    DateTime? dateHeure,
     int? placesDisponibles,
     List<PassagerAccepte>? passagersAcceptes,
     StatutTrajet? statut,
@@ -134,15 +142,16 @@ class Trajet {
     DateTime? finLe,
   }) => Trajet(
     id: id,
-    depart: depart,
-    arrivee: arrivee,
-    dateHeure: dateHeure,
+    depart: depart ?? this.depart,
+    arrivee: arrivee ?? this.arrivee,
+    dateHeure: dateHeure ?? this.dateHeure,
     placesDisponibles: placesDisponibles ?? this.placesDisponibles,
     passagersAcceptes: passagersAcceptes ?? this.passagersAcceptes,
     statut: statut ?? this.statut,
     debutLe: debutLe ?? this.debutLe,
     finLe: finLe ?? this.finLe,
     liensSuivi: liensSuivi,
+    chauffeurId: chauffeurId,
   );
 
   /// Transformer les objects en données brut (json) avant
@@ -156,6 +165,7 @@ class Trajet {
     'statut': statut.name,
     'debutLe': debutLe?.toIso8601String(),
     'finLe': finLe?.toIso8601String(),
+    if (chauffeurId != null) 'chauffeurId': chauffeurId,
   };
 
   ///Transforme les données brut (json) en objet
@@ -176,6 +186,7 @@ class Trajet {
         : null,
     finLe: map['finLe'] is String ? DateTime.parse(map['finLe'] as String) : null,
     liensSuivi: _lireLiens(map['suivis']),
+    chauffeurId: map['chauffeurId'] as String?,
   );
 
 

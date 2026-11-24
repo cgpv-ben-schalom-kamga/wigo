@@ -17,6 +17,8 @@ import 'data/repositories/nettoyage_repository.dart';
 import 'data/repositories/suivi_repository.dart';
 
 import 'data/services/geocodage_service.dart';
+import 'data/services/identite_service.dart';
+import 'data/services/navigation_service.dart';
 import 'data/services/localisation_service.dart';
 import 'data/services/itineraire_service.dart';
 import 'domain/services/calcul_itineraire.dart';
@@ -52,6 +54,8 @@ class WigoApp extends StatelessWidget {
         ),
         Provider(create: (_) => PlacesService()),
         Provider(create: (_) => LocalisationService()),
+        Provider(create: (_) => IdentiteService()),
+        Provider(create: (_) => NavigationService()),
         Provider(create: (_) => GeocodageService()),
         // Exposé sous son interface : le matching ne connaît pas Mapbox.
         Provider<CalculItineraire>(create: (_) => ItineraireService()),

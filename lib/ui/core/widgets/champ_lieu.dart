@@ -16,6 +16,8 @@ class ChampLieu extends StatefulWidget {
     required this.onChanged,
     this.lieuActuel,
     this.ouvrirParametres,
+    this.lieuInitial,
+    this.actif = true,
   });
 
   final String label;
@@ -30,6 +32,12 @@ class ChampLieu extends StatefulWidget {
 
   /// Appelé quand la permission est refusée pour de bon (bouton « Paramètres »).
   final Future<void> Function()? ouvrirParametres;
+
+  /// Adresse déjà choisie à afficher au départ (modification d'un trajet).
+  final Lieu? lieuInitial;
+
+  /// Faux pour verrouiller le champ (adresse non modifiable).
+  final bool actif;
 
   @override
   State<ChampLieu> createState() => _ChampLieuState();
@@ -58,6 +66,13 @@ class _ChampLieuState extends State<ChampLieu> {
   void initState() {
     super.initState();
     _focusNode.addListener(_gererFocus);
+    // Adresse déjà choisie : le champ démarre rempli et valide.
+    final initial = widget.lieuInitial;
+    if (initial != null) {
+      _lieu = initial;
+      _texteChoisi = initial.libelle;
+      _controller.text = initial.libelle;
+    }
   }
 
   @override
@@ -210,6 +225,7 @@ class _ChampLieuState extends State<ChampLieu> {
           return TextFormField(
             controller: controller,
             focusNode: focusNode,
+            enabled: widget.actif,
             onChanged: _saisieModifiee,
             decoration: InputDecoration(
               labelText: widget.label,
@@ -228,7 +244,7 @@ class _ChampLieuState extends State<ChampLieu> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               )
-                  : (widget.lieuActuel == null
+                  : (widget.lieuActuel == null || !widget.actif
                   ? null
                   : IconButton(
                 icon: const Icon(Icons.my_location),

@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../../../data/repositories/lieu_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
+import '../../../data/services/identite_service.dart';
+import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 import '../../core/themes/app_theme.dart';
 import '../../core/widgets/carte_wigo.dart';
@@ -13,9 +15,13 @@ import '../view_models/publier_trajet_view_model.dart';
 
 /// Écran « Publier un trajet », centré sur la carte : le départ place un
 /// marqueur et centre la carte, la destination affiche le tracé. Le
-/// formulaire (date, heure, places) reste en bas.
+/// formulaire (date, heure, places) reste en bas. Avec [trajet], l'écran sert
+/// à le modifier (champs pré-remplis).
 class PublierTrajetScreen extends StatefulWidget {
-  const PublierTrajetScreen({super.key});
+  const PublierTrajetScreen({super.key, this.trajet});
+
+  /// Trajet à modifier, ou null pour en publier un nouveau.
+  final Trajet? trajet;
 
   @override
   State<PublierTrajetScreen> createState() => _PublierTrajetScreenState();
@@ -42,8 +48,17 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
       trajetRepository: context.read<TrajetRepository>(),
       lieuRepository: context.read<LieuRepository>(),
       itineraire: context.read<CalculItineraire>(),
+      identite: context.read<IdentiteService>(),
+      aModifier: widget.trajet,
     );
     _viewModel.addListener(_recadrer);
+    // Modification : date, heure et places du trajet existant.
+    final t = widget.trajet;
+    if (t != null) {
+      _date = t.dateHeure;
+      _heure = TimeOfDay.fromDateTime(t.dateHeure);
+      _placesCtrl.text = '${t.placesDisponibles}';
+    }
   }
 
   /// Libère les contrôleurs et le view model à la fermeture de l'écran.
@@ -90,19 +105,24 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     }
   }
 
-  /// Vérifie que le nombre de places est un entier entre 1 et 8.
+  /// Vérifie le nombre de places : entre 1 et 8, ou entre 0 et 8 pour un
+  /// trajet qui a déjà des passagers (places restantes).
   String? _validerPlaces(String? valeur) {
+    final min = (widget.trajet?.passagersAcceptes.isNotEmpty ?? false) ? 0 : 1;
     final n = int.tryParse(valeur ?? '');
-    if (n == null || n < 1 || n > 8) return 'Entre 1 et 8';
+    if (n == null || n < min || n > 8) return 'Entre $min et 8';
     return null;
   }
 
   /// Ouvre le calendrier et mémorise la date choisie.
   Future<void> _choisirDate() async {
     FocusScope.of(context).unfocus();
+    final maintenant = DateTime.now();
+    final date = _date;
     final choix = await showDatePicker(
       context: context,
-      initialDate: _date ?? DateTime.now(),
+      // La date initiale ne peut pas être avant la première date permise.
+      initialDate: date != null && date.isAfter(maintenant) ? date : maintenant,
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
@@ -141,8 +161,10 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
       _heure!.hour,
       _heure!.minute,
     );
-    // Un trajet ne peut pas partir dans le passé.
-    if (dateHeure.isBefore(DateTime.now())) {
+    // Un trajet ne peut pas partir dans le passé (sauf heure inchangée lors
+    // d'une modification).
+    if (dateHeure.isBefore(DateTime.now()) &&
+        dateHeure != widget.trajet?.dateHeure) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('L’heure de départ doit être dans le futur.'),
@@ -159,7 +181,11 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     if (!mounted) return;
     if (reussi) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Trajet publié !')),
+        SnackBar(
+          content: Text(
+            _viewModel.estModification ? 'Trajet modifié.' : 'Trajet publié !',
+          ),
+        ),
       );
       context.pop();
     }
@@ -168,7 +194,11 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Publier un trajet')),
+      appBar: AppBar(
+        title: Text(
+          widget.trajet == null ? 'Publier un trajet' : 'Modifier le trajet',
+        ),
+      ),
       body: Form(
         key: _formKey,
         child: ListenableBuilder(
@@ -231,6 +261,8 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
                 onChanged: _viewModel.majDepart,
                 lieuActuel: _viewModel.lieuActuel,
                 ouvrirParametres: _viewModel.ouvrirParametres,
+                lieuInitial: widget.trajet?.depart,
+                actif: _viewModel.itineraireModifiable,
               ),
               const SizedBox(height: 8),
               ChampLieu(
@@ -238,6 +270,8 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
                 rechercher: _viewModel.rechercherLieux,
                 resoudre: _viewModel.choisirLieu,
                 onChanged: _viewModel.majArrivee,
+                lieuInitial: widget.trajet?.arrivee,
+                actif: _viewModel.itineraireModifiable,
               ),
             ],
           ),
@@ -260,11 +294,20 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Passager déjà accepté : seules les places restent modifiables.
+              if (!_viewModel.itineraireModifiable) ...[
+                const Text(
+                  'Des passagers sont acceptés : seules les places sont modifiables.',
+                  style: TextStyle(fontSize: 12.5, color: Color(0xFF8A5212)),
+                ),
+                const SizedBox(height: 10),
+              ],
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: _choisirDate,
+                      onPressed:
+                          _viewModel.itineraireModifiable ? _choisirDate : null,
                       child: Text(
                         _date == null
                             ? 'Date'
@@ -275,7 +318,8 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: _choisirHeure,
+                      onPressed:
+                          _viewModel.itineraireModifiable ? _choisirHeure : null,
                       child: Text(
                         _heure == null ? 'Heure' : _heure!.format(context),
                       ),
@@ -314,7 +358,11 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
                           width: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Publier le trajet'),
+                      : Text(
+                          _viewModel.estModification
+                              ? 'Enregistrer'
+                              : 'Publier le trajet',
+                        ),
                 ),
               ),
             ],

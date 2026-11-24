@@ -317,7 +317,7 @@ class _PublierDemandeScreenState extends State<PublierDemandeScreen> {
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Voir les trajets compatibles'),
+                    : const Text('Demander un trajet'),
               ),
             ],
           ),

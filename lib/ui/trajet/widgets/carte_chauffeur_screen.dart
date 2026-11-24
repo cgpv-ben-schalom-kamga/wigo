@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
 import '../../../data/services/localisation_service.dart';
+import '../../../data/services/navigation_service.dart';
 import '../../../domain/models/correspondance.dart';
 import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
@@ -41,6 +42,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
       matchingService: context.read<MatchingService>(),
       itineraire: context.read<CalculItineraire>(),
       localisation: context.read<LocalisationService>(),
+      navigation: context.read<NavigationService>(),
     );
     _vm.addListener(_recadrer);
   }
@@ -560,6 +562,13 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
                 color: Color(0xFF15823F),
               ),
             ),
+          ),
+          // Rouvre Google Maps (arrêts restants mis à jour).
+          IconButton(
+            tooltip: 'Navigation (Google Maps)',
+            visualDensity: VisualDensity.compact,
+            onPressed: _vm.ouvrirNavigation,
+            icon: const Icon(Icons.navigation, color: WigoCouleurs.bleu),
           ),
           OutlinedButton(
             style: OutlinedButton.styleFrom(

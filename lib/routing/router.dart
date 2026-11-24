@@ -46,7 +46,9 @@ final router = GoRouter(
                 // Formulaire de publication, dans l'onglet Trajets.
                 GoRoute(
                   path: 'publier',
-                  builder: (context, state) => const PublierTrajetScreen(),
+                  // extra : le trajet à modifier (absent pour en publier un).
+                  builder: (context, state) =>
+                      PublierTrajetScreen(trajet: state.extra as Trajet?),
                 ),
               ],
             ),

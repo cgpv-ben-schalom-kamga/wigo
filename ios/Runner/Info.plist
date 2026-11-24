@@ -5,6 +5,12 @@
 
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>Wigo utilise ta position pour remplir l’adresse de départ.</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+    <string>Pendant un trajet, Wigo partage ta position avec tes passagers, même quand Google Maps est ouvert.</string>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>location</string>
+    </array>
 
 
 	<key>CADisableMinimumFrameDurationOnPhone</key>

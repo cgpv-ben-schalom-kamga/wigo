@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../domain/models/erreur_localisation.dart';
@@ -57,11 +58,40 @@ class LocalisationService {
   Stream<({double lat, double lng})> fluxPositions() async* {
     await _verifierPermission();
     yield* Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 15,
-      ),
+      locationSettings: _reglagesSuivi(),
     ).map((p) => (lat: p.latitude, lng: p.longitude));
+  }
+
+  /// Réglages du suivi qui le gardent actif quand une autre app (Google Maps)
+  /// passe au premier plan : notification de service sur Android, mises à
+  /// jour en arrière-plan sur iOS.
+  /// Source : https://pub.dev/packages/geolocator
+  LocationSettings _reglagesSuivi() {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return AndroidSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 15,
+          foregroundNotificationConfig: const ForegroundNotificationConfig(
+            notificationTitle: 'Wigo · trajet en cours',
+            notificationText: 'Ta position est partagée avec tes passagers.',
+            enableWakeLock: true,
+          ),
+        );
+      case TargetPlatform.iOS:
+        return AppleSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 15,
+          activityType: ActivityType.automotiveNavigation,
+          pauseLocationUpdatesAutomatically: false,
+          showBackgroundLocationIndicator: true,
+        );
+      default:
+        return const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 15,
+        );
+    }
   }
 
   /// Distance en mètres entre deux points.
