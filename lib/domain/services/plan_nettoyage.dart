@@ -1,19 +1,17 @@
 import '../models/demande.dart';
 import '../models/trajet.dart';
 
-/// Ce que le nettoyage doit effacer à un instant donné.
+/// classe definissant ce que le nettoyage doit effacer à un instant donné.
 ///
-/// Cahier : une demande expire à son heure souhaitée + 5 min puis est
-/// effacée ; un trajet terminé reste lisible 15 min (lien de suivi) puis
-/// passe au journal.
+/// Regles: une demande expire à son heure souhaitée + 5 min puis elle est effacée ;
+/// un trajet terminé reste lisible 15 min (lien de suivi) puis est marqué dans le journal.
 class PlanNettoyage {
   const PlanNettoyage({required this.demandes, required this.trajets});
 
-  /// Délai après la fin d'un trajet avant son archivage (cahier :
-  /// `partage.expirationApresFinMin` = 15).
+  /// Délai après la fin d'un trajet avant son archivage
   static const delaiApresFin = Duration(minutes: 15);
 
-  /// Ids des demandes expirées à supprimer.
+  /// liste des ids des demandes expirées à supprimer.
   final List<String> demandes;
 
   /// Trajets terminés à archiver dans le journal puis à supprimer.
@@ -22,7 +20,8 @@ class PlanNettoyage {
   /// Vrai s'il n'y a rien à effacer.
   bool get vide => demandes.isEmpty && trajets.isEmpty;
 
-  /// Calcule le plan à partir des données lues et de l'heure [maintenant].
+  /// Definition du plan de nettoyage des données
+  /// en fonction des données lues et des heures
   factory PlanNettoyage.calculer({
     required List<Demande> demandes,
     required List<Trajet> trajets,

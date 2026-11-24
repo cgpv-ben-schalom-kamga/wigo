@@ -14,8 +14,7 @@ import '../ui/demande/widgets/publier_demande_screen.dart';
 final _cleRacine = GlobalKey<NavigatorState>();
 
 /// Routeur de l'application : 4 onglets (Accueil, Trajets, Demande, Carte)
-/// qui gardent chacun leur état. Les écrans ouverts depuis un onglet
-/// s'empilent dedans, donc la barre du bas reste toujours visible.
+/// qui gardent chacun leur état
 /// Source : https://pub.dev/documentation/go_router/latest/go_router/StatefulShellRoute-class.html
 final router = GoRouter(
   navigatorKey: _cleRacine,

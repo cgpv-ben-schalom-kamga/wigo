@@ -289,7 +289,7 @@ class CarteChauffeurViewModel extends ChangeNotifier {
       _trajetChoisi = choisi.copyWith(
         passagersAcceptes: [
           for (final p in choisi.passagersAcceptes)
-            p.demandeId == passager.demandeId ? p.avecEtat(etat) : p,
+            p.demandeId == passager.demandeId ? p.copyWith(etat: etat) : p,
         ],
       );
     } catch (e) {

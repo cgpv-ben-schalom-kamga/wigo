@@ -7,7 +7,7 @@ enum CauseLocalisation {
   delai,
 }
 
-/// Erreur prévue (pas un bogue) : l'écran affiche un message adapté à la cause.
+/// Classe definissant les erreurs prévu dans l'application
 class ErreurLocalisation implements Exception {
   const ErreurLocalisation(this.cause);
 

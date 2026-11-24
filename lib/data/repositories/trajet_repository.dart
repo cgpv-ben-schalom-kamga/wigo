@@ -1,7 +1,7 @@
 import '../../domain/models/trajet.dart';
 import '../services/firebase_service.dart';
 
-/// Accès aux trajets : publication, lecture, acceptation et suivi.
+/// Acces aux trajets 
 class TrajetRepository {
   TrajetRepository({required this._firebaseService});
 
@@ -12,14 +12,14 @@ class TrajetRepository {
       _firebaseService.ajouterTrajet(trajet.toMap());
 
   /// Ecoute le flux des données brut du trajet en provenance de la bd
-  /// transfoem ces derniers en une liste de donnée manipulable dans l'app
+  /// transforme ces derniers en une liste de donnée manipulable dans l'app
   Stream<List<Trajet>> trajets() => _firebaseService.ecouterTrajets().map(
         (donnees) => donnees.entries
         .map((e) => Trajet.fromMap(e.key, e.value))
         .toList(),
   );
 
-  /// Ajoute [passager] au trajet, retire ses places et enregistre.
+  /// Ajoute un passager au trajet, retire ses places et enregistre.
   Future<void> accepterPassager(Trajet trajet, PassagerAccepte passager) {
     final maj = trajet.copyWith(
       placesDisponibles: trajet.placesDisponibles - passager.nbPersonnes,
@@ -28,8 +28,7 @@ class TrajetRepository {
     return _firebaseService.majTrajet(trajet.id, maj.toMap());
   }
 
-  /// Passe le trajet « en cours » et ouvre sa position publique.
-  /// Cahier : appuyer sur Démarrer vaut consentement au suivi.
+  /// Passe le trajet a l'etat « en cours » et ouvre sa position publique.
   Future<void> demarrer(Trajet trajet) async {
     final maintenant = DateTime.now();
     final maj = trajet.copyWith(
@@ -44,8 +43,8 @@ class TrajetRepository {
     });
   }
 
-  /// Passe le trajet « terminé » et note l'heure de fin (le lien de suivi
-  /// reste lisible 15 min après).
+  /// Passe le trajet a l'etat « terminé » et note l'heure de fin (le lien de suivi
+  /// restera lisible 15 min après).
   Future<void> terminer(Trajet trajet) async {
     final maintenant = DateTime.now();
     final maj = trajet.copyWith(
@@ -68,7 +67,7 @@ class TrajetRepository {
   ) {
     final passagers = [
       for (final p in trajet.passagersAcceptes)
-        p.demandeId == demandeId ? p.avecEtat(etat) : p,
+        p.demandeId == demandeId ? p.copyWith(etat: etat) : p,
     ];
     return _firebaseService.majMultiple({
       'trajets/${trajet.id}/passagersAcceptes': [

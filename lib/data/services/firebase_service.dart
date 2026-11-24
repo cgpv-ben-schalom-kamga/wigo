@@ -7,11 +7,10 @@ class FirebaseDbService {
   final DatabaseReference _trajets = FirebaseDatabase.instance.ref('trajets');
   final DatabaseReference _demandes = FirebaseDatabase.instance.ref('demandes');
 
-  /// Position en direct des chauffeurs, par id de trajet. Nœud à part pour
-  /// que la page de suivi publique ne lise jamais les adresses.
+  /// Position en direct des chauffeurs, par id de trajet
   final DatabaseReference _positions = FirebaseDatabase.instance.ref('positions');
 
-  /// Liens de suivi partageables, par jeton (clé générée par push()).
+  /// Liens de suivi partageables
   final DatabaseReference _suivis = FirebaseDatabase.instance.ref('suivis');
 
 
@@ -31,19 +30,13 @@ class FirebaseDbService {
   }
 
   /// Écoute en continu les trajets publiés par les conducteurs.
-  ///
-  /// À chaque ajout ou modification, émet tous les trajets sous la forme
-  /// `{clé du trajet: champs du trajet}`.
   Stream<Map<String, Map<String, Object?>>> ecouterTrajets() =>
       _ecouter(_trajets);
 
   /// Écoute en continu les demandes publiées par les passagers.
-  ///
-  /// Même forme que [ecouterTrajets] : `{clé de la demande: champs}`.
   Stream<Map<String, Map<String, Object?>>> ecouterDemandes() =>
       _ecouter(_demandes);
 
-  /// Transforme chaque instantané d'un nœud en `{clé: champs}`.
   Stream<Map<String, Map<String, Object?>>> _ecouter(DatabaseReference ref) {
     return ref.onValue.map((event) {
       final resultat = <String, Map<String, Object?>>{};
@@ -72,7 +65,7 @@ class FirebaseDbService {
   Future<void> majTrajet(String id, Map<String, Object?> data) =>
       _trajets.child(id).update(data);
 
-  /// Change le statut d'une demande (ex. « jumelee » une fois acceptée).
+  /// Change le statut d'une demande.
   Future<void> majStatutDemande(String id, String statut) =>
       _demandes.child(id).update({'statut': statut});
 
@@ -88,8 +81,7 @@ class FirebaseDbService {
         return v is Map ? Map<String, Object?>.from(v) : null;
       });
 
-  /// Lit une seule fois tout un nœud (ex. `demandes`) sous la forme
-  /// `{clé: champs}`.
+
   Future<Map<String, Map<String, Object?>>> lireUneFois(String noeud) async {
     final instantane = await FirebaseDatabase.instance.ref(noeud).get();
     final resultat = <String, Map<String, Object?>>{};
@@ -102,8 +94,7 @@ class FirebaseDbService {
     return resultat;
   }
 
-  /// Écrit plusieurs chemins en une seule opération (tout ou rien) ; une
-  /// valeur `null` supprime le chemin.
+  /// Écrit plusieurs chemins en une seule opération
   /// Source : https://firebase.google.com/docs/database/flutter/read-and-write#updating_or_deleting_data
   Future<void> majMultiple(Map<String, Object?> chemins) =>
       FirebaseDatabase.instance.ref().update(chemins);

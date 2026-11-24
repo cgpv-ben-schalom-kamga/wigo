@@ -1,33 +1,24 @@
 import '../models/trajet.dart';
 
-/// Étapes du suivi vues par le passager.
+/// Étapes du suivi du trajet du chauffeur vues par le passager.
 enum PhaseSuivi {
-  /// Le chauffeur n'a pas encore démarré.
   attente,
-
-  /// Démarré, mais à plus de 5 min du ramassage : point caché.
   enRoute,
-
-  /// À 5 min ou moins du ramassage : point visible.
+  // À 5 min ou moins du ramassage
   approche,
-
-  /// Passager à bord (confirmé par le chauffeur) : point visible.
+  // Passager à bord (confirmé par le chauffeur)
   aBord,
-
-  /// Passager déposé : point caché.
   depose,
-
-  /// Trajet terminé.
   termine,
 }
 
 /// Quand le passager peut voir le chauffeur.
 ///
-/// Cahier : heure d'arrivée toujours visible ; point du chauffeur seulement
+/// Affichage du point du chauffeur seulement
 /// quand il approche du ramassage, puis seulement sur le tronçon du passager.
 /// Le passager ne voit jamais l'itinéraire ni le départ du chauffeur.
 abstract final class RegleSuivi {
-  /// Seuil d'approche en minutes (cahier : `suivi.approcheMin` = 5).
+  /// Seuil d'approche en minutes.
   static const approcheMin = 5;
 
   /// Filet de sécurité : si le chauffeur oublie « Déposé », le passager est
@@ -38,9 +29,7 @@ abstract final class RegleSuivi {
   static bool pointVisible(PhaseSuivi phase) =>
       phase == PhaseSuivi.approche || phase == PhaseSuivi.aBord;
 
-  /// Phase suivante selon le statut du trajet, l'état du passager confirmé
-  /// par le chauffeur et les dernières mesures. Une phase ne recule jamais
-  /// (sauf retour à « attente » si le trajet n'est pas démarré).
+  ///Determination de la phase suivante dans le suivi du trajet
   static PhaseSuivi suivante({
     required PhaseSuivi actuelle,
     required StatutTrajet statut,
@@ -60,7 +49,7 @@ abstract final class RegleSuivi {
     }
     final proche =
         minutesAuRamassage != null && minutesAuRamassage <= approcheMin;
-    // Une fois en approche, on y reste même si l'estimation remonte.
+    // Une fois en approche, on y reste même si l'estimation du temps depasse le seuil d'approche.
     if (proche || actuelle == PhaseSuivi.approche) return PhaseSuivi.approche;
     return PhaseSuivi.enRoute;
   }

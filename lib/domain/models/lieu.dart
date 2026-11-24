@@ -7,7 +7,6 @@ class Lieu {
 
   Map<String, Object?> toMap() => {'libelle': libelle, 'lat': lat, 'lng': lng};
 
-  /// Firebase renvoie les objets imbriqués en `Map<Object?, Object?>`.
   factory Lieu.fromMap(Map<Object?, Object?> map) => Lieu(
     libelle: map['libelle'] as String,
     lat: (map['lat'] as num).toDouble(),

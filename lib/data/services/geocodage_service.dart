@@ -8,10 +8,9 @@ class GeocodageService {
 
   final http.Client _client;
 
-  /// Même clé que Places (--dart-define-from-file=env.json).
   static const _cle = String.fromEnvironment('PLACES_API_KEY');
 
-  /// Adresse la plus précise trouvée pour ce point.
+  /// Retourne l'adresse la plus précise trouvée pour un point.
   Future<String> adresse({required double lat, required double lng}) async {
     if (_cle.isEmpty) {
       throw StateError('PLACES_API_KEY manquante (voir --dart-define).');

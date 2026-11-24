@@ -5,10 +5,10 @@ import 'package:http/http.dart' as http;
 import '../../domain/models/lieu.dart';
 import '../../domain/services/calcul_itineraire.dart';
 
-/// [CalculItineraire] avec l'API Mapbox Directions.
+/// Calcul d'itineraire avec l'API Mapbox Directions.
 ///
 /// Un seul appel pour plusieurs points : Mapbox renvoie une durée par
-/// segment (`legs`).
+/// segment (distance entre deux points).
 /// Source : https://docs.mapbox.com/api/navigation/directions/
 class ItineraireService implements CalculItineraire {
   ItineraireService({http.Client? client, String? token})
@@ -17,8 +17,7 @@ class ItineraireService implements CalculItineraire {
 
   final http.Client _client;
 
-  /// Jeton Mapbox, lu dans env.json (--dart-define-from-file) ou injecté en
-  /// test.
+  /// Jeton Mapbox, lu dans env.json
   final String _token;
 
   /// Profil « driving » (sans trafic) : mêmes durées d'un appel à l'autre,
@@ -52,7 +51,7 @@ class ItineraireService implements CalculItineraire {
     }).toList();
   }
 
-  /// Appelle Mapbox pour [points] et renvoie la première route proposée.
+  /// Appelle Mapbox pour points et renvoie la première route proposée.
   /// Lève une erreur si le jeton manque, s'il y a moins de 2 points ou si
   /// Mapbox refuse la demande.
   Future<Map<Object?, Object?>> _premiereRoute(

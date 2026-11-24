@@ -1,9 +1,9 @@
 /// Une proposition de Google pendant la saisie (pas encore de coordonnées).
 class SuggestionLieu {
   final String placeId;
-  final String libelle;    // texte complet, ex. « 12 Rue Notre-Dame, Victoriaville »
-  final String principal;  // partie en gras
-  final String secondaire; // le reste
+  final String libelle;
+  final String principal;
+  final String secondaire;
 
   const SuggestionLieu({
     required this.placeId,

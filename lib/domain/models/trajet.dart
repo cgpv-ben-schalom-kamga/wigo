@@ -1,20 +1,19 @@
 import 'lieu.dart';
 
-/// Où en est un passager accepté, confirmé par le chauffeur (boutons
-/// « À bord » puis « Déposé »).
-enum EtatPassager { enAttente, aBord, depose }
 
-/// Passager accepté sur un trajet.
-///
-/// Garde une copie du ramassage et de la dépose : l'itinéraire du chauffeur
-/// ne dépend plus de la demande d'origine.
+enum EtatPassager {
+  enAttente,
+  aBord,
+  depose
+}
+
+/// Class representant un passager accepter sur un trajet.
 class PassagerAccepte {
   final String demandeId;
   final Lieu depart;
   final Lieu arrivee;
   final int nbPersonnes;
 
-  /// Étape du passager (en attente par défaut).
   final EtatPassager etat;
 
   const PassagerAccepte({
@@ -25,16 +24,18 @@ class PassagerAccepte {
     this.etat = EtatPassager.enAttente,
   });
 
-  /// Copie avec un autre [etat].
-  PassagerAccepte avecEtat(EtatPassager etat) => PassagerAccepte(
+  /// PassagerAccepte est immuable : on ne le modifie pas, on crée une copie
+  /// avec les champs changés (les autres sont repris). La copie remplace
+  /// ensuite l'ancien objet là où il est rangé.
+  PassagerAccepte copyWith({EtatPassager? etat}) => PassagerAccepte(
     demandeId: demandeId,
     depart: depart,
     arrivee: arrivee,
     nbPersonnes: nbPersonnes,
-    etat: etat,
+    etat: etat ?? this.etat,
   );
 
-  /// Conversion vers la base de données.
+  /// Convertit le passager en Map pour l'écrire dans la bd
   Map<String, Object?> toMap() => {
     'demandeId': demandeId,
     'depart': depart.toMap(),
@@ -43,7 +44,8 @@ class PassagerAccepte {
     'etat': etat.name,
   };
 
-  /// Conversion depuis la base de données.
+  /// Conversion des données recuperer dans la BD
+  /// en format lisible par l'application.
   factory PassagerAccepte.fromMap(Map<Object?, Object?> map) => PassagerAccepte(
     demandeId: map['demandeId'] as String,
     depart: Lieu.fromMap(Map<Object?, Object?>.from(map['depart'] as Map)),
@@ -56,16 +58,13 @@ class PassagerAccepte {
   );
 }
 
-/// Étapes d'un trajet : planifié, en cours (après Démarrer), terminé.
-///
-/// Cahier : le suivi et le lien partagé ne fonctionnent qu'en cours ; le lien
-/// reste lisible 15 minutes après la fin.
-enum StatutTrajet { planifie, enCours, termine }
+enum StatutTrajet {
+  planifie,
+  enCours,
+  termine
+}
 
 /// Dernière position GPS publiée par le chauffeur pendant le trajet.
-///
-/// Stockée à part dans `positions/{trajetId}` : la page de suivi publique la
-/// lit sans jamais accéder aux adresses du trajet.
 class PositionChauffeur {
   final double lat;
   final double lng;
@@ -92,22 +91,13 @@ class Trajet {
   final Lieu depart;
   final Lieu arrivee;
   final DateTime dateHeure;
-
-  /// Places encore libres (diminue à chaque passager accepté).
   final int placesDisponibles;
-
-  /// Passagers acceptés, dans l'ordre d'acceptation.
   final List<PassagerAccepte> passagersAcceptes;
-
-  /// Étape du trajet (planifié par défaut).
   final StatutTrajet statut;
-
-  /// Début réel (bouton Démarrer) et fin réelle (bouton Terminer).
   final DateTime? debutLe;
   final DateTime? finLe;
 
-  /// Liens de suivi créés sur ce trajet : jeton → id de la demande.
-  /// Lecture seule : écrit à la création d'un lien, absent de [toMap].
+  /// Liens de suivi créés sur ce trajet
   final Map<String, String> liensSuivi;
 
   /// Constructeur
@@ -128,11 +118,7 @@ class Trajet {
   bool get enCours => statut == StatutTrajet.enCours;
   bool get termine => statut == StatutTrajet.termine;
 
-  /// Arrêts de l'itinéraire principal : départ, puis ramassage et dépose de
-  /// chaque passager accepté (ordre d'acceptation), puis arrivée.
-  ///
-  /// Première version : les arrêts ne sont pas encore réordonnés pour
-  /// raccourcir le trajet.
+  /// Arrêts de l'itinéraire principal
   List<Lieu> get pointsItineraire => [
     depart,
     for (final p in passagersAcceptes) ...[p.depart, p.arrivee],
@@ -192,8 +178,7 @@ class Trajet {
     liensSuivi: _lireLiens(map['suivis']),
   );
 
-  /// Lit `suivis` (jeton → id de demande) ; les anciens jetons à `true`
-  /// sont ignorés.
+
   static Map<String, String> _lireLiens(Object? brut) {
     if (brut is! Map) return const {};
     return {
@@ -202,8 +187,7 @@ class Trajet {
     };
   }
 
-  /// Lit la liste des passagers acceptés. Firebase peut la renvoyer en
-  /// `List`, en `Map` indexée, ou `null` si le champ n'existe pas.
+  /// Lit la liste des passagers acceptés.
   static List<PassagerAccepte> _lirePassagers(Object? brut) {
     final Iterable<Object?> valeurs;
     if (brut is List) {

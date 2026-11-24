@@ -9,7 +9,7 @@ import '../../domain/models/erreur_localisation.dart';
 class LocalisationService {
   /// Lit la position une seule fois.
   ///
-  /// Demande la permission au moment de l'appel, pas au lancement de l'app.
+  /// Demande la permission au moment de l'appel.
   /// Lance une [ErreurLocalisation] si la lecture n'est pas possible.
   Future<({double lat, double lng})> positionActuelle() async {
     await _verifierPermission();
@@ -33,7 +33,8 @@ class LocalisationService {
   }
 
   /// Vérifie que la localisation est active et autorisée (demande la
-  /// permission si besoin). Lance une [ErreurLocalisation] sinon.
+  /// permission si besoin).
+  /// Lance une [ErreurLocalisation] sinon.
   Future<void> _verifierPermission() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw const ErreurLocalisation(CauseLocalisation.serviceDesactive);
@@ -52,8 +53,7 @@ class LocalisationService {
     }
   }
 
-  /// Positions successives pendant un trajet en cours : un relevé chaque
-  /// fois que l'appareil a bougé d'au moins 15 m.
+  /// Positions successives pendant un trajet en cours relevé à chaque 15 m parcourue.
   Stream<({double lat, double lng})> fluxPositions() async* {
     await _verifierPermission();
     yield* Geolocator.getPositionStream(
@@ -68,6 +68,6 @@ class LocalisationService {
   double distanceM(double lat1, double lng1, double lat2, double lng2) =>
       Geolocator.distanceBetween(lat1, lng1, lat2, lng2);
 
-  /// Ouvre les paramètres de l'application (permission refusée pour de bon).
+  /// Ouvre les paramètres de l'application
   Future<bool> ouvrirParametres() => Geolocator.openAppSettings();
 }

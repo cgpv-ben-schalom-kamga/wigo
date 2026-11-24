@@ -2,41 +2,40 @@ import 'demande.dart';
 import 'trajet.dart';
 
 /// Couleur d'un détour, selon les minutes ajoutées au trajet du conducteur.
-enum CouleurDetour { vert, orange, rouge }
+enum CouleurDetour {
+  vert,
+  orange,
+  rouge
+}
 
-/// Seuils du matching, en minutes.
-///
-/// Cahier : écart max 15 min et détour max 20 min (proposés, à confirmer).
-/// Ils viendront plus tard du nœud `parametres`.
+/// Classe definissant les seuils de matchings (ecart maximum entre les heures de
+/// départs souhaités et temps maximal d'un detour pour un chauffeur)
 class ParametresMatching {
-  const ParametresMatching({this.ecartMaxMin = 15, this.detourMaxMin = 20});
+  const ParametresMatching({
+    this.ecartMaxMin = 15,
+    this.detourMaxMin = 20
+  });
 
-  /// Écart d'heure maximal accepté, en minutes.
   final int ecartMaxMin;
-
-  /// Détour maximal accepté, en minutes.
   final int detourMaxMin;
 }
 
-/// Une demande compatible avec un trajet, avec les mesures qui servent à la
-/// classer et à la colorer.
-class Correspondance {
-  const Correspondance({
-    required this.demande,
+/// Base commune des deux correspondances : les mesures (écart, détour,
+/// heures estimées) et les règles du cahier qui en découlent (tranche
+/// d'écart, couleur du détour)
+abstract class MesuresCorrespondance {
+  const MesuresCorrespondance({
     required this.ecartMin,
     required this.detourMin,
     required this.ramassageEstime,
     required this.deposeEstimee,
   });
 
-  final Demande demande;
-
-  /// Écart en minutes entre l'heure estimée et l'heure souhaitée (ramassage
-  /// pour une demande « départ », dépose pour une demande « arrivée »).
+  /// Écart en minutes entre l'heure estimée et l'heure souhaitée.
   final int ecartMin;
 
   /// Minutes ajoutées au trajet du chauffeur : trajet avec le passager moins
-  /// trajet direct (jamais négatif).
+  /// trajet direct.
   final int detourMin;
 
   /// Heure estimée d'arrivée du chauffeur au ramassage.
@@ -45,10 +44,10 @@ class Correspondance {
   /// Heure estimée à laquelle le passager est déposé.
   final DateTime deposeEstimee;
 
-  /// Tranche d'écart : 0 = 0-5 min, 1 = 6-10 min, 2 = 11 min et plus (cahier).
+  /// Tranche d'écart pour le classement
   int get trancheEcart => ecartMin <= 5 ? 0 : (ecartMin <= 10 ? 1 : 2);
 
-  /// Couleur du détour : vert 0-5 min, orange 6-10 min, rouge au-delà (cahier).
+  /// Couleur du détour : vert 0-5 min, orange 6-10 min, rouge au-delà.
   CouleurDetour get couleur => switch (detourMin) {
     <= 5 => CouleurDetour.vert,
     <= 10 => CouleurDetour.orange,
@@ -56,28 +55,32 @@ class Correspondance {
   };
 }
 
-/// Même chose côté passager : un trajet compatible avec une demande.
-/// Les champs ont le même sens que dans [Correspondance].
-class CorrespondanceTrajet {
-  const CorrespondanceTrajet({
-    required this.trajet,
-    required this.ecartMin,
-    required this.detourMin,
-    required this.ramassageEstime,
-    required this.deposeEstimee,
+/// Classe representant une demande de covoiturage
+/// compatible avec le trajet du chauffeur (affichage cote chauffeur)
+class Correspondance extends MesuresCorrespondance {
+  const Correspondance({
+    required this.demande,
+    required super.ecartMin,
+    required super.detourMin,
+    required super.ramassageEstime,
+    required super.deposeEstimee,
   });
 
+  /// La demande proposée au chauffeur.
+  final Demande demande;
+}
+
+/// Classe representant le trajet d'un chauffeur compatible avec
+/// la demande de trajet d'un passager (affichage cote passager)
+class CorrespondanceTrajet extends MesuresCorrespondance {
+  const CorrespondanceTrajet({
+    required this.trajet,
+    required super.ecartMin,
+    required super.detourMin,
+    required super.ramassageEstime,
+    required super.deposeEstimee,
+  });
+
+  /// Le trajet proposé au passager.
   final Trajet trajet;
-  final int ecartMin;
-  final int detourMin;
-  final DateTime ramassageEstime;
-  final DateTime deposeEstimee;
-
-  int get trancheEcart => ecartMin <= 5 ? 0 : (ecartMin <= 10 ? 1 : 2);
-
-  CouleurDetour get couleur => switch (detourMin) {
-    <= 5 => CouleurDetour.vert,
-    <= 10 => CouleurDetour.orange,
-    _ => CouleurDetour.rouge,
-  };
 }

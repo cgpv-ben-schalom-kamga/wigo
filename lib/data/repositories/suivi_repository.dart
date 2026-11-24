@@ -4,15 +4,14 @@ import '../services/firebase_service.dart';
 
 /// Création des liens de suivi qu'un passager partage à un proche.
 ///
-/// Cahier : le lien ne contient que le tronçon du passager (ramassage →
-/// dépose) et des infos publiques du chauffeur (prénom, véhicule) ; jamais
-/// d'adresse complète, de téléphone ni de plaque.
+/// Le lien ne contient que le tronçon du passager (ramassage -
+/// dépose) et des infos publiques du chauffeur (prénom, véhicule)
 class SuiviRepository {
   SuiviRepository({required this._firebaseService});
 
   final FirebaseDbService _firebaseService;
 
-  /// Adresse de la page web de suivi (SUIVI_BASE_URL dans env.json).
+  /// Adresse de la page web de suivi
   static const baseUrl = String.fromEnvironment(
     'SUIVI_BASE_URL',
     defaultValue: 'http://localhost:3000',

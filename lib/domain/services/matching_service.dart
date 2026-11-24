@@ -6,9 +6,6 @@ import '../models/trajet.dart';
 import 'calcul_itineraire.dart';
 
 /// Croise les trajets des chauffeurs avec les demandes des passagers.
-///
-/// Les durées de conduite viennent de [CalculItineraire] : Mapbox dans
-/// l'app, durées factices dans les tests.
 class MatchingService {
   MatchingService(
     this._itineraire, {
@@ -18,15 +15,15 @@ class MatchingService {
   final CalculItineraire _itineraire;
   final ParametresMatching parametres;
 
-  /// Demandes compatibles avec [trajet], de la meilleure à la moins bonne.
+  /// Liste les demandes compatibles avec le trajet du chauffeur,
+  /// classé de la meilleure à la moins bonne.
   ///
   /// Filtre d'abord sans réseau, mesure ensuite chaque demande (écart et
-  /// détour), garde celles sous les seuils du cahier, puis trie. Une demande
-  /// dont l'itinéraire échoue est ignorée. [maintenant] sert aux tests.
+  /// détour), garde celles sous les seuils definis dans les parametres,
   Future<List<Correspondance>> pourTrajet(
     Trajet trajet,
     List<Demande> demandes, {
-    DateTime? maintenant,
+    DateTime? maintenant, // varibles utiles pour les tests
   }) async {
     final now = maintenant ?? DateTime.now();
     final candidates = demandes
@@ -34,7 +31,7 @@ class MatchingService {
         .toList();
     if (candidates.isEmpty) return const [];
 
-    // Le trajet direct est le même pour toutes les demandes : un seul appel.
+    // Le trajet direct du chauffeur sans passager
     final directSec = _somme(
       await _itineraire.dureesSegments([trajet.depart, trajet.arrivee]),
     );
@@ -65,7 +62,8 @@ class MatchingService {
         !d.heureSouhaitee.isBefore(plusTot);
   }
 
-  /// Mesure l'écart et le détour d'une demande ; null si l'itinéraire échoue.
+  /// Mesure l'écart et le détour d'une demande ;
+  /// retourne null si l'itinéraire échoue.
   Future<Correspondance?> _mesurer(Trajet t, Demande d, int directSec) async {
     final List<int> segments;
     try {
@@ -83,7 +81,7 @@ class MatchingService {
     final ramassage = t.dateHeure.add(Duration(seconds: segments[0]));
     final depose = ramassage.add(Duration(seconds: segments[1]));
 
-    // Un détour négatif (cas rare de routage) compte pour zéro.
+    // Un détour négatif compte pour zéro.
     final detourMin = max(0, ((_somme(segments) - directSec) / 60).round());
 
     final reference = d.typeHeure == TypeHeure.depart ? ramassage : depose;
@@ -100,7 +98,7 @@ class MatchingService {
     );
   }
 
-  /// Ordre de tri du cahier : tranche d'écart, plus petit détour, écart
+  /// Defintion du tri des demandes compatibles : tranche d'écart, plus petit détour, écart
   /// exact, puis publication la plus ancienne.
   static int _comparer(Correspondance a, Correspondance b) {
     final tranche = a.trancheEcart.compareTo(b.trancheEcart);
@@ -112,8 +110,8 @@ class MatchingService {
     return a.demande.creeLe.compareTo(b.demande.creeLe);
   }
 
-  /// Trajets compatibles avec [demande], du meilleur au moins bon.
-  /// Même logique que [pourTrajet], vue du côté passager.
+  /// Liste des trajets compatibles avec la demande du clinet, du meilleur au moins bon.
+  /// vue du côté passager.
   Future<List<CorrespondanceTrajet>> pourDemande(
     Demande demande,
     List<Trajet> trajets, {
@@ -148,7 +146,8 @@ class MatchingService {
         !d.heureSouhaitee.isBefore(plusTot);
   }
 
-  /// Mesure l'écart et le détour d'un trajet ; null si l'itinéraire échoue.
+  /// Mesure l'écart et le détour d'un trajet
+  /// retourne null si l'itinéraire échoue.
   Future<CorrespondanceTrajet?> _mesurerTrajet(Trajet t, Demande d) async {
     final List<int> direct;
     final List<int> segments;
@@ -181,7 +180,6 @@ class MatchingService {
     );
   }
 
-  /// Même ordre que [_comparer] ; départage final sur l'heure de départ.
   static int _comparerTrajet(CorrespondanceTrajet a, CorrespondanceTrajet b) {
     final tranche = a.trancheEcart.compareTo(b.trancheEcart);
     if (tranche != 0) return tranche;

@@ -9,9 +9,8 @@ import '../services/firebase_service.dart';
 
 /// Nettoyage des données par l'application.
 ///
-/// Realtime Database n'efface rien tout seul : décision du projet, c'est
-/// l'app qui nettoie (au lancement puis toutes les 5 min) ; une tâche
-/// serveur planifiée viendra plus tard.
+/// L'app nettoie à son lancement puis toutes les 5 min ;
+/// TODO: une tâche serveur planifiée viendra plus tard.
 class NettoyageRepository {
   NettoyageRepository({required this._firebaseService});
 
@@ -29,8 +28,7 @@ class NettoyageRepository {
     _minuterie = Timer.periodic(intervalle, (_) => nettoyerSansErreur());
   }
 
-  /// Comme [nettoyer], mais une erreur (réseau, données) est seulement
-  /// journalisée : le nettoyage ne doit jamais bloquer l'app.
+  /// Journalisation des erreurs de nttoyage sans bloquer l'application.
   Future<void> nettoyerSansErreur() async {
     try {
       final n = await nettoyer();
@@ -41,15 +39,14 @@ class NettoyageRepository {
   }
 
   /// Efface les demandes expirées et archive les trajets terminés depuis
-  /// plus de 15 min (copie dans `journal`, puis suppression du trajet, de sa
-  /// position, de ses liens de suivi et de ses demandes). Le tout en une
-  /// seule écriture. Retourne le nombre de chemins modifiés.
+  /// plus de 15 min (copie dans journal, puis suppression du trajet, de sa
+  /// position, de ses liens de suivi et de ses demandes).
   Future<int> nettoyer({DateTime? maintenant}) async {
     final now = maintenant ?? DateTime.now();
     final brutsDemandes = await _firebaseService.lireUneFois('demandes');
     final brutsTrajets = await _firebaseService.lireUneFois('trajets');
 
-    // Une donnée mal formée est ignorée (jamais effacée par erreur).
+    // Une donnée mal formée est ignorée.
     final demandes = <Demande>[];
     for (final e in brutsDemandes.entries) {
       try {

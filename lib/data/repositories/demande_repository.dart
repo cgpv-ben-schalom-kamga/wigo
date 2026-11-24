@@ -11,9 +11,8 @@ class DemandeRepository {
   Future<String> publierDemande(Demande demande) =>
       _firebaseService.ajouterDemande(demande.toMap());
 
-  /// Écoute le flux des demandes et le transforme en objets [Demande].
-  /// Les demandes expirées non jumelées ne sont jamais renvoyées (elles
-  /// attendent d'être effacées par le nettoyage).
+  /// Écoute le flux des demandes et le transforme en objets Demande.
+  /// Les demandes expirées non jumelées attendent d'être effacées par le nettoyage.
   Stream<List<Demande>> demandes() => _firebaseService.ecouterDemandes().map(
     (donnees) {
       final maintenant = DateTime.now();

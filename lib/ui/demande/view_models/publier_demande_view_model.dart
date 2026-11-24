@@ -22,7 +22,7 @@ class PublierDemandeViewModel extends ChangeNotifier {
   final LieuRepository _lieuRepository;
   final CalculItineraire _itineraire;
 
-  // PROVISOIRE : ces valeurs viendront plus tard du nœud `parametres`
+  // TODO: PROVISOIRE : ces valeurs viendront plus tard du nœud `parametres`
   // (demande.maxPersonnes et demande.expirationApresMin).
   static const maxPersonnes = 4;
   static const _expirationApresMin = 5;
@@ -107,7 +107,7 @@ class PublierDemandeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Convertit les points du service en [LatLng] pour la carte.
+  /// Convertit les points du service en latitude et longitude pour la carte.
   List<LatLng> _versLatLng(List<({double lat, double lng})> pts) =>
       [for (final p in pts) LatLng(p.lat, p.lng)];
 

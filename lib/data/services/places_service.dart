@@ -4,13 +4,12 @@ import 'package:http/http.dart' as http;
 
 import '../../domain/models/suggestion_lieu.dart';
 
-/// Appels bruts à l'API Google Places (New). Aucune logique métier ici.
+/// Appels bruts à l'API Google Places.
 class PlacesService {
   PlacesService({http.Client? client}) : _client = client ?? http.Client();
 
   final http.Client _client;
 
-  /// Clé fournie au lancement : --dart-define=PLACES_API_KEY=...
   static const _cle = String.fromEnvironment('PLACES_API_KEY');
 
   Map<String, String> _entetes([String? masque]) {
@@ -24,7 +23,7 @@ class PlacesService {
     };
   }
 
-  /// Suggestions d'adresses pour [texte], limitées à un cercle.
+  /// Suggestions d'adresses.
   Future<List<SuggestionLieu>> autocompleter({
     required String texte,
     required String jeton,

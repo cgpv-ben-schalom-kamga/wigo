@@ -15,7 +15,6 @@ import '../../../domain/services/regle_suivi.dart';
 /// Carte du passager : pour la demande choisie, affiche sa propre route.
 /// Quand un chauffeur accepte, son heure d'arrivée au ramassage s'affiche ;
 /// son point n'apparaît qu'en approche puis sur le tronçon du passager
-/// (voir [RegleSuivi]). Gère aussi la création du lien de suivi.
 class CartePassagerViewModel extends ChangeNotifier {
   CartePassagerViewModel({
     required DemandeRepository demandeRepository,
@@ -39,12 +38,12 @@ class CartePassagerViewModel extends ChangeNotifier {
   late final StreamSubscription<List<Demande>> _abonnementDemandes;
   late final StreamSubscription<List<Trajet>> _abonnementTrajets;
 
-  /// Écoute de la position publique du chauffeur accepté (null sinon).
+  /// Écoute de la position publique du chauffeur accepté.
   StreamSubscription<PositionChauffeur?>? _abonnementPosition;
   /// Dernière position GPS reçue du chauffeur.
   PositionChauffeur? _positionLive;
 
-  /// Lien de suivi déjà créé pour la demande choisie (null tant qu'aucun).
+  /// Lien de suivi déjà créé pour la demande choisie.
   String? _lienSuivi;
   String? get lienSuivi => _lienSuivi;
 
@@ -61,6 +60,7 @@ class CartePassagerViewModel extends ChangeNotifier {
   int _calculSuivi = 0;
 
   List<Demande> _demandes = const [];
+
   /// Demandes du passager encore pertinentes (actives ou déjà jumelées).
   List<Demande> get demandes => _demandes;
 
@@ -73,11 +73,11 @@ class CartePassagerViewModel extends ChangeNotifier {
   Demande? _demandeChoisie;
   Demande? get demandeChoisie => _demandeChoisie;
 
-  /// Tracé de la route du passager (départ → arrivée).
+  /// Tracé de la route du passager (départ vers arrivée).
   List<LatLng> _traceMoi = const [];
   List<LatLng> get traceMoi => _traceMoi;
 
-  /// Trajet du chauffeur qui a accepté la demande choisie, s'il y en a un.
+  /// Trajet du chauffeur qui a accepté la demande choisie.
   Trajet? _chauffeur;
   Trajet? get chauffeur => _chauffeur;
 
@@ -274,7 +274,6 @@ class CartePassagerViewModel extends ChangeNotifier {
 
   /// Recalcule l'heure d'arrivée au ramassage depuis la position du
   /// chauffeur, en passant par les arrêts qui lui restent avant ce ramassage
-  /// (au plus une fois toutes les 30 s : un appel Mapbox par calcul).
   Future<void> _rafraichirArrivee(LatLng ici) async {
     final d = _demandeChoisie;
     if (d == null || _phase.index >= PhaseSuivi.aBord.index) return;
@@ -305,8 +304,7 @@ class CartePassagerViewModel extends ChangeNotifier {
   }
 
   /// Arrêts que le chauffeur doit encore faire avant le ramassage de [d] :
-  /// pour chaque passager accepté avant lui, son ramassage s'il attend
-  /// encore, puis sa dépose s'il n'est pas encore déposé.
+  /// pour chaque passager accepté avant lui
   List<Lieu> _arretsRestants(Trajet t, Demande d) {
     final arrets = <Lieu>[];
     for (final p in t.passagersAcceptes) {
@@ -344,8 +342,8 @@ class CartePassagerViewModel extends ChangeNotifier {
 
   /// Crée le lien de suivi à partager (une seule fois par demande) et le
   /// retourne.
-  /// Cahier : le lien couvre seulement le tronçon ramassage → dépose ; il
-  /// s'active au départ et expire 15 min après la fin (géré par la page web).
+  /// Le lien couvre seulement le tronçon ramassage vers dépose ;
+  /// il s'active au départ et expire 15 min après la fin (géré par la page web).
   Future<String?> creerLienSuivi() async {
     final d = _demandeChoisie;
     final t = _chauffeur;

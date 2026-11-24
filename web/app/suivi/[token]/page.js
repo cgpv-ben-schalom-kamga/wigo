@@ -1,5 +1,7 @@
 "use client";
 
+//Source claude ia
+
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";

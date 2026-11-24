@@ -19,12 +19,12 @@ class LieuRepository {
   final LocalisationService _localisationService;
   final GeocodageService _geocodageService;
 
-  // PROVISOIRE : ces valeurs viendront plus tard de `parametres/zoneService`.
-  static const _centreLat = 46.06; // Victoriaville (approximatif, à vérifier)
+  // TODO: PROVISOIRE : ces valeurs viendront plus tard de `parametres/zoneService`.
+  static const _centreLat = 46.06;
   static const _centreLng = -71.96;
   static const _rayonM = 15000.0;
 
-  /// Un jeton regroupe la saisie + le choix d'une adresse (facturation Google).
+  /// Un jeton regroupe la saisie + le choix d'une adresse.
   /// Source : https://developers.google.com/maps/documentation/places/web-service/session-tokens
   String _jeton = _nouveauJeton();
 
@@ -33,7 +33,7 @@ class LieuRepository {
     return List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
   }
 
-  /// Suggestions d'adresses pour [texte], autour de Victoriaville.
+  /// Suggestions d'adresses, autour de Victoriaville.
   Future<List<SuggestionLieu>> rechercher(String texte) =>
       _placesService.autocompleter(
         texte: texte,
@@ -43,7 +43,7 @@ class LieuRepository {
         rayonM: _rayonM,
       );
 
-  /// Transforme une suggestion choisie en [Lieu], puis ferme la session.
+  /// Transforme une suggestion choisie en Lieu, puis ferme la session.
   Future<Lieu> choisir(SuggestionLieu suggestion) async {
     final c = await _placesService.coordonnees(
       placeId: suggestion.placeId,
