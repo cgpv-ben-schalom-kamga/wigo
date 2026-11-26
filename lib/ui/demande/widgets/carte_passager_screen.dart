@@ -7,7 +7,9 @@ import 'package:provider/provider.dart';
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/suivi_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
+import '../../../data/services/localisation_service.dart';
 import '../../../domain/models/demande.dart';
+import '../../../domain/models/trajet.dart';
 import '../../../domain/services/regle_suivi.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 import '../../core/themes/app_theme.dart';
@@ -43,6 +45,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
       trajetRepository: context.read<TrajetRepository>(),
       itineraire: context.read<CalculItineraire>(),
       suiviRepository: context.read<SuiviRepository>(),
+      localisation: context.read<LocalisationService>(),
     );
     _vm.addListener(_recadrer);
   }
@@ -435,6 +438,36 @@ class _CartePassagerViewState extends State<CartePassagerView> {
                         ),
                       ],
                     ),
+                    // Le passager confirme lui-même (le chauffeur conduit).
+                    if (t.enCours && _vm.etatPassager != EtatPassager.depose) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: WigoCouleurs.vert,
+                          ),
+                          onPressed: _vm.confirmation ? null : _confirmer,
+                          icon: _vm.confirmation
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : Icon(
+                                  _vm.etatPassager == EtatPassager.aBord
+                                      ? Icons.flag
+                                      : Icons.directions_car,
+                                  size: 18,
+                                ),
+                          label: Text(
+                            _vm.etatPassager == EtatPassager.aBord
+                                ? 'Je suis arrivé'
+                                : 'Je suis à bord',
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     SizedBox(
                       width: double.infinity,
@@ -475,6 +508,13 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     PhaseSuivi.aBord => 'Suivi sur ton tronçon jusqu\'à la dépose.',
     PhaseSuivi.depose || PhaseSuivi.termine => 'Merci d\'avoir voyagé avec Wigo.',
   };
+
+  /// Confirme l'étape suivante (à bord, puis arrivé) et affiche le résultat.
+  Future<void> _confirmer() async {
+    final message = await _vm.confirmerEtape();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   /// Crée (ou réutilise) le lien de suivi et l'affiche avec un bouton Copier.
   /// Source : https://api.flutter.dev/flutter/services/Clipboard-class.html

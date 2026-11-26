@@ -13,6 +13,7 @@ import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 import '../../../domain/services/lien_navigation.dart';
 import '../../../domain/services/matching_service.dart';
+import '../../../domain/services/regle_confirmation.dart';
 
 /// Passager compatible avec le tracé de l'itinéraire si on l'ajoute.
 class CorrespondanceTracee {
@@ -52,6 +53,17 @@ class CarteChauffeurViewModel extends ChangeNotifier {
 
   /// Abonnement au GPS pendant un trajet en cours (null sinon).
   StreamSubscription<({double lat, double lng})>? _gps;
+
+  /// Dernière position du chauffeur et heure de réception (sert à détecter
+  /// un arrêt au ramassage ou à la dépose).
+  ({double lat, double lng})? _maPosition;
+  DateTime? _maPositionLe;
+
+  /// Vérification périodique des arrêts pendant le trajet (null sinon).
+  Timer? _verifArret;
+
+  /// Calcul des distances en mètres.
+  static final _distance = Distance();
 
   /// Vrai quand la position est publiée en direct.
   bool get suiviActif => _gps != null;
@@ -107,7 +119,16 @@ class CarteChauffeurViewModel extends ChangeNotifier {
   void _surTrajets(List<Trajet> liste) {
     _trajets = liste;
     _chargementTrajets = false;
-    // Le trajet choisi n'est pas recalculé ici (il l'est après une action).
+    // L'itinéraire n'est pas recalculé ici (il l'est après une action), mais
+    // l'état des passagers est repris : un passager peut confirmer lui-même.
+    final choisi = _trajetChoisi;
+    if (choisi != null) {
+      for (final t in liste) {
+        if (t.id == choisi.id) {
+          _trajetChoisi = choisi.copyWith(passagersAcceptes: t.passagersAcceptes);
+        }
+      }
+    }
     notifyListeners();
   }
 
@@ -130,6 +151,8 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     if (_trajetChoisi?.id != trajet.id) {
       await _gps?.cancel();
       _gps = null;
+      _verifArret?.cancel();
+      _verifArret = null;
     }
     _trajetChoisi = trajet;
     _demandeSelectionnee = null;
@@ -232,13 +255,25 @@ class CarteChauffeurViewModel extends ChangeNotifier {
         statut: StatutTrajet.enCours,
         debutLe: DateTime.now(),
       );
+      _maPosition = premiere;
+      _maPositionLe = DateTime.now();
       _gps = _localisation.fluxPositions().listen(
-        (p) => _trajetRepository.publierPosition(trajet.id, p.lat, p.lng),
+        (p) {
+          _maPosition = p;
+          _maPositionLe = DateTime.now();
+          _trajetRepository.publierPosition(trajet.id, p.lat, p.lng);
+        },
         onError: (Object e) {
           debugPrint('GPS : $e');
           _erreur = 'Suivi GPS interrompu.';
           notifyListeners();
         },
+      );
+      // Détection automatique « à bord » / « déposé » toutes les 10 s.
+      _verifArret?.cancel();
+      _verifArret = Timer.periodic(
+        const Duration(seconds: 10),
+        (_) => _verifierArrets(),
       );
       // Le chauffeur conduit avec Google Maps ; le suivi continue dans Wigo.
       await ouvrirNavigation();
@@ -248,6 +283,35 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     }
     _enTraitement = false;
     notifyListeners();
+  }
+
+  /// Filet de sécurité si personne n'a confirmé : un chauffeur arrêté près
+  /// du ramassage d'un passager en attente le passe « à bord », près de la
+  /// dépose d'un passager à bord le passe « déposé » (un passager par appel).
+  Future<void> _verifierArrets() async {
+    final t = _trajetChoisi;
+    final ici = _maPosition;
+    final depuis = _maPositionLe;
+    if (t == null || !t.enCours || ici == null || depuis == null) return;
+    if (_enTraitement) return;
+    for (final p in t.passagersAcceptes) {
+      final suivant = RegleConfirmation.suivant(p.etat);
+      if (suivant == null) continue;
+      final cible = p.etat == EtatPassager.enAttente ? p.depart : p.arrivee;
+      final distance = _distance.as(
+        LengthUnit.Meter,
+        LatLng(ici.lat, ici.lng),
+        LatLng(cible.lat, cible.lng),
+      );
+      if (RegleConfirmation.arreteAuPoint(
+        distanceAuPointM: distance,
+        derniereMaj: depuis,
+        maintenant: DateTime.now(),
+      )) {
+        await changerEtatPassager(p, suivant);
+        return;
+      }
+    }
   }
 
   /// Ouvre Google Maps avec les arrêts restants du trajet choisi (ordre de
@@ -275,6 +339,8 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     notifyListeners();
     await _gps?.cancel();
     _gps = null;
+    _verifArret?.cancel();
+    _verifArret = null;
     try {
       await _trajetRepository.terminer(trajet);
       _trajetChoisi = trajet.copyWith(
@@ -303,6 +369,13 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     var trajet = choisi;
     for (final t in _trajets) {
       if (t.id == choisi.id) trajet = t;
+    }
+    // Déjà confirmé (par le passager ou la détection) : on ne recule jamais.
+    for (final p in trajet.passagersAcceptes) {
+      if (p.demandeId == passager.demandeId &&
+          !RegleConfirmation.avance(p.etat, etat)) {
+        return;
+      }
     }
     _enTraitement = true;
     _erreur = null;
@@ -341,6 +414,7 @@ class CarteChauffeurViewModel extends ChangeNotifier {
   void dispose() {
     _ferme = true;
     _gps?.cancel();
+    _verifArret?.cancel();
     _abonnement.cancel();
     super.dispose();
   }

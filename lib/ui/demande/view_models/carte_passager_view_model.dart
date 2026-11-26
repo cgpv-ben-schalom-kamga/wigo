@@ -6,10 +6,12 @@ import 'package:latlong2/latlong.dart';
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/suivi_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
+import '../../../data/services/localisation_service.dart';
 import '../../../domain/models/demande.dart';
 import '../../../domain/models/lieu.dart';
 import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
+import '../../../domain/services/regle_confirmation.dart';
 import '../../../domain/services/regle_suivi.dart';
 
 /// Carte du passager : pour la demande choisie, affiche sa propre route.
@@ -21,6 +23,7 @@ class CartePassagerViewModel extends ChangeNotifier {
     required TrajetRepository trajetRepository,
     required this._itineraire,
     required this._suiviRepository,
+    required this._localisation,
   }) : _trajetRepository = trajetRepository {
     _abonnementDemandes = demandeRepository.demandes().listen(
       _surDemandes,
@@ -35,6 +38,7 @@ class CartePassagerViewModel extends ChangeNotifier {
   final CalculItineraire _itineraire;
   final SuiviRepository _suiviRepository;
   final TrajetRepository _trajetRepository;
+  final LocalisationService _localisation;
   late final StreamSubscription<List<Demande>> _abonnementDemandes;
   late final StreamSubscription<List<Trajet>> _abonnementTrajets;
 
@@ -344,6 +348,57 @@ class CartePassagerViewModel extends ChangeNotifier {
   /// retourne.
   /// Le lien couvre seulement le tronçon ramassage vers dépose ;
   /// il s'active au départ et expire 15 min après la fin (géré par la page web).
+  /// État du passager choisi (en attente, à bord, déposé), ou null sans
+  /// chauffeur.
+  EtatPassager? get etatPassager {
+    final t = _chauffeur;
+    return t == null ? null : _etatPassager(t);
+  }
+
+  /// Vrai pendant une confirmation (lecture de la position, écriture).
+  bool _confirmation = false;
+  bool get confirmation => _confirmation;
+
+  /// Le passager confirme lui-même l'étape suivante : « Je suis à bord »
+  /// puis « Je suis arrivé ». Acceptée seulement s'il est à moins de 150 m
+  /// du chauffeur. Retourne un message à afficher.
+  Future<String> confirmerEtape() async {
+    final t = _chauffeur;
+    final d = _demandeChoisie;
+    final live = _positionLive;
+    if (t == null || d == null || !t.enCours) {
+      return 'Le trajet n\'a pas encore démarré.';
+    }
+    final actuel = _etatPassager(t);
+    final suivant = RegleConfirmation.suivant(actuel);
+    if (suivant == null) return 'Tu es déjà arrivé.';
+    if (live == null) return 'Position du chauffeur inconnue. Réessaie.';
+    _confirmation = true;
+    notifyListeners();
+    try {
+      final moi = await _localisation.positionActuelle();
+      final distance = _distance.as(
+        LengthUnit.Meter,
+        LatLng(moi.lat, moi.lng),
+        LatLng(live.lat, live.lng),
+      );
+      if (!RegleConfirmation.confirmationPassagerValide(distance)) {
+        return 'Tu dois être avec le chauffeur pour confirmer '
+            '(il est à ${distance.round()} m).';
+      }
+      await _trajetRepository.majEtatPassager(t, d.id, suivant);
+      return suivant == EtatPassager.aBord
+          ? 'Bon trajet !'
+          : 'Arrivée confirmée. Merci d\'avoir voyagé avec Wigo.';
+    } catch (e) {
+      debugPrint('Confirmation : $e');
+      return 'Impossible de confirmer (localisation refusée ?).';
+    } finally {
+      _confirmation = false;
+      if (!_ferme) notifyListeners();
+    }
+  }
+
   Future<String?> creerLienSuivi() async {
     final d = _demandeChoisie;
     final t = _chauffeur;

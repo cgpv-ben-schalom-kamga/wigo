@@ -88,15 +88,13 @@ class TrajetRepository {
     Trajet trajet,
     String demandeId,
     EtatPassager etat,
-  ) {
-    final passagers = [
-      for (final p in trajet.passagersAcceptes)
-        p.demandeId == demandeId ? p.copyWith(etat: etat) : p,
-    ];
-    return _firebaseService.majMultiple({
-      'trajets/${trajet.id}/passagersAcceptes': [
-        for (final p in passagers) p.toMap(),
-      ],
+  ) async {
+    final i = trajet.passagersAcceptes.indexWhere((p) => p.demandeId == demandeId);
+    if (i < 0) return;
+    // Seul l'état de ce passager est écrit : le chauffeur et le passager
+    // peuvent confirmer sans écraser le reste de la liste.
+    await _firebaseService.majMultiple({
+      'trajets/${trajet.id}/passagersAcceptes/$i/etat': etat.name,
       for (final lien in trajet.liensSuivi.entries)
         if (lien.value == demandeId) 'suivis/${lien.key}/etat': etat.name,
     });
