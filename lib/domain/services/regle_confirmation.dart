@@ -1,27 +1,26 @@
 import '../models/trajet.dart';
 
-/// Qui peut faire passer un passager « à bord » puis « déposé », et quand.
+/// Règles pour passer un passager « à bord », puis « déposé ».
 ///
-/// Décision du projet : le chauffeur conduit avec Google Maps et ne doit pas
-/// manipuler son téléphone (Code de la sécurité routière, art. 443.1). Le
-/// passager confirme donc lui-même ; une détection automatique (chauffeur
-/// arrêté près du point) sert de filet ; le chauffeur peut corriger une fois
-/// stationné. La première confirmation valable l'emporte.
+/// Le chauffeur conduit et ne doit pas manipuler son téléphone : le passager
+/// confirme lui-même, une détection automatique sert de filet, et le
+/// chauffeur peut corriger une fois stationné.
+/// Source : Code de la sécurité routière du Québec, art. 443.1.
 abstract final class RegleConfirmation {
-  /// Distance maximale entre le passager et le chauffeur pour que la
-  /// confirmation du passager soit acceptée.
+  /// Distance maximale au chauffeur pour qu'une confirmation du passager soit
+  /// acceptée.
   static const confirmationPassagerM = 150.0;
 
-  /// Distance maximale au point (ramassage ou dépose) pour la détection
+  /// Distance maximale au ramassage ou à la dépose pour la détection
   /// automatique.
   static const arretAuPointM = 100.0;
 
-  /// Durée sans déplacement qui compte comme un arrêt (le GPS n'envoie une
-  /// position qu'après 15 m parcourus).
+  /// Durée sans nouvelle position qui compte comme un arrêt.
+  ///
+  /// Le GPS n'envoie une position qu'après 15 m parcourus.
   static const dureeArret = Duration(seconds: 30);
 
-  /// Vrai si [nouvel] fait avancer [actuel] (en attente → à bord → déposé) ;
-  /// un état ne recule jamais.
+  /// Indique si [nouvel] vient après [actuel] ; un état ne recule jamais.
   static bool avance(EtatPassager actuel, EtatPassager nouvel) =>
       nouvel.index > actuel.index;
 
@@ -32,13 +31,15 @@ abstract final class RegleConfirmation {
     EtatPassager.depose => null,
   };
 
-  /// Vrai si la confirmation du passager est crédible : il est à moins de
-  /// [confirmationPassagerM] du chauffeur.
+  /// Indique si un passager à [distanceAuChauffeurM] du chauffeur peut
+  /// confirmer.
   static bool confirmationPassagerValide(double distanceAuChauffeurM) =>
       distanceAuChauffeurM <= confirmationPassagerM;
 
-  /// Vrai si le chauffeur est arrêté au point : à moins de [arretAuPointM]
-  /// et sans nouvelle position depuis au moins [dureeArret].
+  /// Indique si le chauffeur est arrêté près du point.
+  ///
+  /// Il doit être à moins de [arretAuPointM] et sans nouvelle position depuis
+  /// [dureeArret].
   static bool arreteAuPoint({
     required double distanceAuPointM,
     required DateTime derniereMaj,

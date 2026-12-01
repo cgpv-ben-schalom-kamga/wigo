@@ -13,10 +13,8 @@ import '../../core/widgets/carte_wigo.dart';
 import '../../core/widgets/champ_lieu.dart';
 import '../view_models/publier_trajet_view_model.dart';
 
-/// Écran « Publier un trajet », centré sur la carte : le départ place un
-/// marqueur et centre la carte, la destination affiche le tracé. Le
-/// formulaire (date, heure, places) reste en bas. Avec [trajet], l'écran sert
-/// à le modifier (champs pré-remplis).
+/// Écran de publication d'un trajet, ou de modification si [trajet] est
+/// fourni.
 class PublierTrajetScreen extends StatefulWidget {
   const PublierTrajetScreen({super.key, this.trajet});
 
@@ -37,10 +35,9 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
   DateTime? _date;
   TimeOfDay? _heure;
 
-  /// Dernier cadrage appliqué : on ne recadre que si les points changent.
+  /// Points du dernier cadrage, pour ne recadrer que s'ils changent.
   String _dernierRecadrage = '';
 
-  /// Crée le view model et recadre la carte à chaque changement.
   @override
   void initState() {
     super.initState();
@@ -52,7 +49,6 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
       aModifier: widget.trajet,
     );
     _viewModel.addListener(_recadrer);
-    // Modification : date, heure et places du trajet existant.
     final t = widget.trajet;
     if (t != null) {
       _date = t.dateHeure;
@@ -61,7 +57,6 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     }
   }
 
-  /// Libère les contrôleurs et le view model à la fermeture de l'écran.
   @override
   void dispose() {
     _viewModel.removeListener(_recadrer);
@@ -71,7 +66,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     super.dispose();
   }
 
-  /// Cadre la caméra sur le tracé, ou centre sur le seul point connu.
+  /// Cadre la caméra sur le tracé, ou sur le seul point connu.
   void _recadrer() {
     final dep = _viewModel.departPoint;
     final arr = _viewModel.arriveePoint;
@@ -101,12 +96,13 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
         _carteCtrl.move(arr, 14);
       }
     } catch (_) {
-      // Carte pas encore prête : le prochain changement recadrera.
+      // Carte pas encore prête ; le prochain changement recadrera.
     }
   }
 
-  /// Vérifie le nombre de places : entre 1 et 8, ou entre 0 et 8 pour un
-  /// trajet qui a déjà des passagers (places restantes).
+  /// Message d'erreur si [valeur] n'est pas un nombre de places valide.
+  ///
+  /// Zéro est permis quand le trajet a déjà des passagers.
   String? _validerPlaces(String? valeur) {
     final min = (widget.trajet?.passagersAcceptes.isNotEmpty ?? false) ? 0 : 1;
     final n = int.tryParse(valeur ?? '');
@@ -114,14 +110,13 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     return null;
   }
 
-  /// Ouvre le calendrier et mémorise la date choisie.
+  /// Demande la date du trajet.
   Future<void> _choisirDate() async {
     FocusScope.of(context).unfocus();
     final maintenant = DateTime.now();
     final date = _date;
     final choix = await showDatePicker(
       context: context,
-      // La date initiale ne peut pas être avant la première date permise.
       initialDate: date != null && date.isAfter(maintenant) ? date : maintenant,
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 365)),
@@ -130,7 +125,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     if (choix != null) setState(() => _date = choix);
   }
 
-  /// Ouvre l'horloge et mémorise l'heure choisie.
+  /// Demande l'heure du trajet.
   Future<void> _choisirHeure() async {
     FocusScope.of(context).unfocus();
     final choix = await showTimePicker(
@@ -141,7 +136,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     if (choix != null) setState(() => _heure = choix);
   }
 
-  /// Valide le formulaire, publie le trajet puis revient à l'écran précédent.
+  /// Enregistre le trajet si le formulaire est valide, puis ferme l'écran.
   Future<void> _publier() async {
     if (!_formKey.currentState!.validate()) return;
     final depart = _viewModel.depart;
@@ -153,7 +148,6 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
       );
       return;
     }
-    // Date et heure fusionnées en un seul DateTime.
     final dateHeure = DateTime(
       _date!.year,
       _date!.month,
@@ -161,8 +155,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
       _heure!.hour,
       _heure!.minute,
     );
-    // Un trajet ne peut pas partir dans le passé (sauf heure inchangée lors
-    // d'une modification).
+    // Une heure passée reste permise si elle n'a pas changé à la modification.
     if (dateHeure.isBefore(DateTime.now()) &&
         dateHeure != widget.trajet?.dateHeure) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -215,7 +208,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     );
   }
 
-  /// Carte avec le marqueur du départ, celui de l'arrivée et le tracé.
+  /// Carte avec le départ, la destination et le tracé.
   Widget _carte() {
     final polylignes = <Polyline>[];
     if (_viewModel.trace.length >= 2) {
@@ -240,7 +233,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     );
   }
 
-  /// Carte blanche en haut avec les deux champs d'adresse.
+  /// Champs d'adresse en haut de l'écran.
   Widget _champsHaut() {
     return Positioned(
       top: 8,
@@ -280,7 +273,7 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
     );
   }
 
-  /// Formulaire du bas : date, heure, places et bouton Publier.
+  /// Formulaire du bas : date, heure, places et publication.
   Widget _formulaireBas() {
     return Positioned(
       left: 8,
@@ -294,7 +287,6 @@ class _PublierTrajetScreenState extends State<PublierTrajetScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Passager déjà accepté : seules les places restent modifiables.
               if (!_viewModel.itineraireModifiable) ...[
                 const Text(
                   'Des passagers sont acceptés : seules les places sont modifiables.',

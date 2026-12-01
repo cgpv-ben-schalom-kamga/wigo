@@ -5,10 +5,10 @@ import 'package:http/http.dart' as http;
 import '../../domain/models/lieu.dart';
 import '../../domain/services/calcul_itineraire.dart';
 
-/// Calcul d'itineraire avec l'API Mapbox Directions.
+/// Calcul d'itinéraire avec l'API Mapbox Directions.
 ///
-/// Un seul appel pour plusieurs points : Mapbox renvoie une durée par
-/// segment (distance entre deux points).
+/// Un seul appel suffit pour plusieurs points : Mapbox renvoie une durée par
+/// segment.
 /// Source : https://docs.mapbox.com/api/navigation/directions/
 class ItineraireService implements CalculItineraire {
   ItineraireService({http.Client? client, String? token})
@@ -17,16 +17,18 @@ class ItineraireService implements CalculItineraire {
 
   final http.Client _client;
 
-  /// Jeton Mapbox, lu dans env.json
+  /// Jeton Mapbox, lu dans `env.json` ou injecté par les tests.
   final String _token;
 
-  /// Profil « driving » (sans trafic) : mêmes durées d'un appel à l'autre,
-  /// donc un classement du matching stable.
+  /// Profil de calcul, sans trafic.
+  ///
+  /// Les durées restent les mêmes d'un appel à l'autre, donc le classement
+  /// du matching est stable.
   static const _profil = 'mapbox/driving';
 
   @override
   Future<List<int>> dureesSegments(List<Lieu> points) async {
-    // Une durée par segment : routes[0].legs[*].duration.
+    // Une durée par segment, dans routes[0].legs[*].duration.
     final legs = (await _premiereRoute(points, {'overview': 'false'}))['legs']
         as List;
     return legs.map((l) => ((l as Map)['duration'] as num).round()).toList();
@@ -34,8 +36,8 @@ class ItineraireService implements CalculItineraire {
 
   @override
   Future<List<({double lat, double lng})>> traceRoute(List<Lieu> points) async {
-    // overview=full + geometries=geojson : la route complète en points
-    // [longitude, latitude].
+    // overview=full et geometries=geojson donnent la route complète, en
+    // points [longitude, latitude].
     final route = await _premiereRoute(points, {
       'overview': 'full',
       'geometries': 'geojson',
@@ -51,8 +53,9 @@ class ItineraireService implements CalculItineraire {
     }).toList();
   }
 
-  /// Appelle Mapbox pour points et renvoie la première route proposée.
-  /// Lève une erreur si le jeton manque, s'il y a moins de 2 points ou si
+  /// Première route proposée par Mapbox pour [points].
+  ///
+  /// Lève une erreur si le jeton manque, s'il y a moins de deux points ou si
   /// Mapbox refuse la demande.
   Future<Map<Object?, Object?>> _premiereRoute(
     List<Lieu> points,

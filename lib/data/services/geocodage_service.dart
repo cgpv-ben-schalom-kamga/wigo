@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 /// Géocodage inverse : transforme des coordonnées en adresse lisible.
+///
+/// Source : https://developers.google.com/maps/documentation/geocoding/requests-reverse-geocoding
 class GeocodageService {
   GeocodageService({http.Client? client}) : _client = client ?? http.Client();
 
@@ -10,7 +12,7 @@ class GeocodageService {
 
   static const _cle = String.fromEnvironment('PLACES_API_KEY');
 
-  /// Retourne l'adresse la plus précise trouvée pour un point.
+  /// Adresse la plus précise trouvée pour le point ([lat], [lng]).
   Future<String> adresse({required double lat, required double lng}) async {
     if (_cle.isEmpty) {
       throw StateError('PLACES_API_KEY manquante (voir --dart-define).');

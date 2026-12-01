@@ -9,8 +9,7 @@ import '../../../domain/models/demande.dart';
 import '../../../domain/models/trajet.dart';
 import '../../../domain/services/matching_service.dart';
 
-/// Demandes compatibles avec un trajet, recalculées à chaque changement des
-/// demandes. Permet aussi d'accepter un passager.
+/// État de la liste des demandes compatibles avec un trajet.
 class CorrespondancesViewModel extends ChangeNotifier {
   CorrespondancesViewModel({
     required this._trajet,
@@ -29,32 +28,38 @@ class CorrespondancesViewModel extends ChangeNotifier {
   final TrajetRepository _trajetRepository;
   final MatchingService _matchingService;
 
+  /// Abonnement aux demandes.
   late final StreamSubscription<List<Demande>> _abonnement;
 
-  /// Dernière liste de demandes reçue, pour recalculer après une acceptation.
+  /// Dernières demandes reçues, pour recalculer après une acceptation.
   List<Demande> _demandes = const [];
 
-  /// Numéro du dernier calcul (un résultat plus ancien est ignoré).
+  /// Numéro du dernier calcul, pour ignorer un résultat périmé.
   int _calcul = 0;
 
-  /// Vrai une fois l'écran fermé.
+  /// Indique si le view model a été libéré.
   bool _ferme = false;
 
+  /// Demandes compatibles, de la meilleure à la moins bonne.
   List<Correspondance> _correspondances = const [];
   List<Correspondance> get correspondances => _correspondances;
 
+  /// Indique si la liste est en cours de calcul.
   bool _chargement = true;
   bool get chargement => _chargement;
 
+  /// Indique si une acceptation est en cours.
   bool _enTraitement = false;
   bool get enTraitement => _enTraitement;
 
+  /// Message d'erreur à afficher, ou null.
   String? _erreur;
   String? get erreur => _erreur;
 
+  /// Trajet du chauffeur, mis à jour après chaque acceptation.
   Trajet get trajet => _trajet;
 
-  /// Relance le matching quand la liste des demandes change.
+  /// Recalcule les demandes compatibles avec [demandes].
   Future<void> _surDemandes(List<Demande> demandes) async {
     _demandes = demandes;
     final id = ++_calcul;
@@ -72,7 +77,7 @@ class CorrespondancesViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Erreur de lecture des demandes.
+  /// Affiche une erreur de lecture des demandes.
   void _surErreur(Object _) {
     if (_ferme) return;
     _chargement = false;
@@ -80,8 +85,7 @@ class CorrespondancesViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Accepte le passager de [c] : enregistre le trajet mis à jour, marque la
-  /// demande jumelée, puis recalcule la liste.
+  /// Accepte le passager de [c] et recalcule la liste.
   Future<void> accepter(Correspondance c) async {
     if (_enTraitement) return;
     final passager = PassagerAccepte(

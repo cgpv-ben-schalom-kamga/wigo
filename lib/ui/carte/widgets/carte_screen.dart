@@ -4,9 +4,10 @@ import '../../core/themes/app_theme.dart';
 import '../../demande/widgets/carte_passager_screen.dart';
 import '../../trajet/widgets/carte_chauffeur_screen.dart';
 
-/// Onglet Carte : un sélecteur Chauffeur / Passager en haut bascule entre
-/// les deux vues, qui gardent chacune leur état (IndexedStack).
-/// Choix « option A » validé sur la maquette.
+/// Onglet Carte, avec un sélecteur entre la vue chauffeur et la vue passager.
+///
+/// Les deux vues restent en mémoire pour garder leur état.
+/// Source : https://api.flutter.dev/flutter/widgets/IndexedStack-class.html
 class CarteScreen extends StatefulWidget {
   const CarteScreen({super.key});
 
@@ -15,7 +16,7 @@ class CarteScreen extends StatefulWidget {
 }
 
 class _CarteScreenState extends State<CarteScreen> {
-  /// 0 = chauffeur, 1 = passager.
+  /// Vue affichée : 0 pour le chauffeur, 1 pour le passager.
   int _role = 0;
 
   @override
@@ -42,7 +43,7 @@ class _CarteScreenState extends State<CarteScreen> {
     );
   }
 
-  /// Sélecteur Chauffeur / Passager.
+  /// Sélecteur entre les deux vues.
   Widget _selecteurRole() {
     return Material(
       elevation: 4,
@@ -61,7 +62,7 @@ class _CarteScreenState extends State<CarteScreen> {
     );
   }
 
-  /// Un bouton du sélecteur, coloré quand il est actif.
+  /// Bouton du sélecteur, coloré en [actif] quand il est choisi.
   Widget _segment(String libelle, int valeur, Color actif) {
     final estActif = _role == valeur;
     return Expanded(

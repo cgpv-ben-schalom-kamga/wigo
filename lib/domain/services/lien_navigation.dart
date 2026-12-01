@@ -1,17 +1,18 @@
 import '../models/lieu.dart';
 import '../models/trajet.dart';
 
-/// Lien de navigation Google Maps pour le chauffeur : les arrêts qui lui
-/// restent, dans l'ordre de Wigo, puis l'arrivée. Le départ est omis :
-/// Google Maps part alors de la position actuelle.
+/// Lien Google Maps qui guide le chauffeur par ses arrêts restants.
+///
+/// Le départ est omis : Google Maps part de la position actuelle.
 /// Source : https://developers.google.com/maps/documentation/urls/get-started
 abstract final class LienNavigation {
-  /// Nombre maximal d'arrêts intermédiaires accepté par Google Maps (hors
-  /// navigateur mobile).
+  /// Nombre maximal d'arrêts intermédiaires accepté par Google Maps.
   static const maxArrets = 9;
 
-  /// Arrêts restants : ramassage du passager s'il attend encore, puis sa
-  /// dépose s'il n'est pas déposé.
+  /// Arrêts qui restent au chauffeur de [t], dans l'ordre de Wigo.
+  ///
+  /// Un passager en attente ajoute son ramassage et sa dépose ; un passager à
+  /// bord, sa dépose seulement.
   static List<Lieu> arretsRestants(Trajet t) => [
     for (final p in t.passagersAcceptes) ...[
       if (p.etat == EtatPassager.enAttente) p.depart,
@@ -19,8 +20,8 @@ abstract final class LienNavigation {
     ],
   ];
 
-  /// Lien qui ouvre la navigation guidée vers l'arrivée en passant par les
-  /// arrêts restants (les [maxArrets] premiers).
+  /// Lien de navigation vers l'arrivée de [t] par ses [maxArrets] premiers
+  /// arrêts restants.
   static Uri googleMaps(Trajet t) {
     String coord(Lieu l) => '${l.lat},${l.lng}';
     final arrets = arretsRestants(t).take(maxArrets).map(coord).toList();

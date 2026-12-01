@@ -13,8 +13,8 @@ import '../ui/demande/widgets/publier_demande_screen.dart';
 /// Navigateur racine de l'application.
 final _cleRacine = GlobalKey<NavigatorState>();
 
-/// Routeur de l'application : 4 onglets (Accueil, Trajets, Demande, Carte)
-/// qui gardent chacun leur état
+/// Routeur de l'application, avec quatre onglets qui gardent leur état.
+///
 /// Source : https://pub.dev/documentation/go_router/latest/go_router/StatefulShellRoute-class.html
 final router = GoRouter(
   navigatorKey: _cleRacine,
@@ -43,10 +43,10 @@ final router = GoRouter(
                   builder: (context, state) =>
                       CorrespondancesScreen(trajet: state.extra! as Trajet),
                 ),
-                // Formulaire de publication, dans l'onglet Trajets.
                 GoRoute(
                   path: 'publier',
-                  // extra : le trajet à modifier (absent pour en publier un).
+                  // `extra` contient le trajet à modifier, ou null pour en
+                  // publier un nouveau.
                   builder: (context, state) =>
                       PublierTrajetScreen(trajet: state.extra as Trajet?),
                 ),
@@ -64,7 +64,6 @@ final router = GoRouter(
         ),
         StatefulShellBranch(
           routes: [
-            // Onglet Carte : sélecteur Chauffeur / Passager en haut.
             GoRoute(
               path: '/carte',
               builder: (context, state) => const CarteScreen(),

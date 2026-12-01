@@ -4,20 +4,20 @@ import '../services/firebase_service.dart';
 
 /// Création des liens de suivi qu'un passager partage à un proche.
 ///
-/// Le lien ne contient que le tronçon du passager (ramassage -
-/// dépose) et des infos publiques du chauffeur (prénom, véhicule)
+/// Le lien ne contient que le tronçon du passager et les informations
+/// publiques du chauffeur.
 class SuiviRepository {
   SuiviRepository({required this._firebaseService});
 
   final FirebaseDbService _firebaseService;
 
-  /// Adresse de la page web de suivi
+  /// Adresse de la page web de suivi, lue dans `env.json`.
   static const baseUrl = String.fromEnvironment(
     'SUIVI_BASE_URL',
     defaultValue: 'http://localhost:3000',
   );
 
-  /// Enregistre le suivi et retourne l'URL à partager.
+  /// Enregistre un lien de suivi et retourne l'adresse à partager.
   Future<String> creer({
     required String demandeId,
     required String trajetId,
@@ -33,15 +33,15 @@ class SuiviRepository {
       'trajetId': trajetId,
       'ramassage': {'lat': ramassage.lat, 'lng': ramassage.lng},
       'depose': {'lat': depose.lat, 'lng': depose.lng},
-      // Tracé du tronçon seulement : liste de [lat, lng].
+      // Points [lat, lng] du tronçon ramassage → dépose.
       'trace': [for (final p in trace) [p.lat, p.lng]],
       'chauffeur': {'prenom': chauffeurPrenom, 'vehicule': chauffeurVehicule},
       'creeLe': DateTime.now().toIso8601String(),
-      // État du passager : la page web montre le point seulement « à bord ».
+      // La page web ne montre le chauffeur que si le passager est à bord.
       'etat': etat.name,
     });
-    // Jeton noté sur le trajet (avec la demande) : sert à mettre à jour
-    // l'état du lien et à l'effacer avec le trajet.
+    // Le jeton est noté sur le trajet pour mettre le lien à jour, puis
+    // l'effacer avec lui.
     await _firebaseService.majMultiple({
       'trajets/$trajetId/suivis/$token': demandeId,
     });

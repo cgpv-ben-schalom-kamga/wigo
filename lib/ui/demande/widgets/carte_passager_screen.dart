@@ -16,12 +16,7 @@ import '../../core/themes/app_theme.dart';
 import '../../core/widgets/carte_wigo.dart';
 import '../view_models/carte_passager_view_model.dart';
 
-/// Vue passager de l'onglet Carte (affichée dans [CarteScreen]).
-///
-/// Le passager choisit une de ses demandes et voit sa route. Quand un
-/// chauffeur l'accepte, une carte de suivi en bas donne son heure d'arrivée
-/// au ramassage (Message, Appeler, Partager le suivi). Son point n'apparaît
-/// qu'en approche puis sur le tronçon du passager.
+/// Vue passager de l'onglet Carte, affichée dans [CarteScreen].
 class CartePassagerView extends StatefulWidget {
   const CartePassagerView({super.key});
 
@@ -33,10 +28,9 @@ class _CartePassagerViewState extends State<CartePassagerView> {
   late final CartePassagerViewModel _vm;
   final _carteCtrl = MapController();
   int _dernierRecadrage = -1;
-  /// Vrai quand la bulle du chauffeur est ouverte.
+  /// Indique si la bulle du chauffeur est ouverte.
   bool _bulleChauffeur = false;
 
-  /// Crée le view model et recadre la carte quand les points changent.
   @override
   void initState() {
     super.initState();
@@ -58,7 +52,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     super.dispose();
   }
 
-  /// Cadre la caméra sur la route du passager (et le chauffeur s'il est là).
+  /// Cadre la caméra sur la route du passager et le chauffeur visible.
   void _recadrer() {
     final pts = <LatLng>[..._vm.traceMoi];
     final pos = _vm.positionChauffeur;
@@ -75,7 +69,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     } catch (_) {}
   }
 
-  /// Heure au format « 08:05 ».
+  /// Heure de [d] au format HH:mm.
   String _hhmm(DateTime d) =>
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
@@ -121,7 +115,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     );
   }
 
-  /// Menu déroulant en haut pour choisir une de ses demandes.
+  /// Menu de choix de la demande affichée.
   Widget _selecteurDemande() {
     if (_vm.chargementDemandes) {
       return const Positioned(
@@ -171,7 +165,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     );
   }
 
-  /// Badge « En direct » quand la position du chauffeur est suivie.
+  /// Badge affiché quand le chauffeur est suivi en direct.
   Widget _badgeDirect() => Positioned(
     top: 66,
     left: 8,
@@ -213,13 +207,12 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     ),
   );
 
-  /// Carte : route du passager, et chauffeur accepté s'il y en a un.
+  /// Carte avec la route du passager et le chauffeur visible.
   Widget _carte() {
     final d = _vm.demandeChoisie;
     final polylignes = <Polyline>[];
     final marqueurs = <Marker>[];
 
-    // Seule la route du passager est tracée (jamais celle du chauffeur).
     if (_vm.traceMoi.length >= 2) {
       polylignes.add(Polyline(
         points: _vm.traceMoi,
@@ -272,14 +265,14 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     );
   }
 
-  /// Bulle ancrée au-dessus du marqueur du chauffeur.
+  /// Bulle d'informations au-dessus du chauffeur, en [pos].
   Marker _bulle(LatLng pos) {
     final eta = _vm.arriveeChauffeur;
     return Marker(
       point: pos,
       width: 230,
       height: 120,
-      // topCenter : la bulle entière est placée au-dessus du point.
+      // topCenter place toute la bulle au-dessus du point.
       alignment: Alignment.topCenter,
       child: Align(
         alignment: Alignment.bottomCenter,
@@ -295,7 +288,6 @@ class _CartePassagerViewState extends State<CartePassagerView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Infos publiques seulement : aucune adresse du chauffeur.
                 const Text(
                   'Ton chauffeur',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
@@ -318,7 +310,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     );
   }
 
-  /// Carte du bas : en attente d'un chauffeur, ou suivi du chauffeur accepté.
+  /// Panneau du bas : attente d'un chauffeur ou suivi du chauffeur accepté.
   Widget _carteBas() {
     final d = _vm.demandeChoisie;
     if (d == null) return const SizedBox.shrink();
@@ -394,7 +386,6 @@ class _CartePassagerViewState extends State<CartePassagerView> {
                         Column(
                           children: [
                             Text(
-                              // Heure au ramassage, utile seulement avant.
                               _vm.phase.index >= PhaseSuivi.aBord.index
                                   ? '—'
                                   : eta == null
@@ -438,7 +429,6 @@ class _CartePassagerViewState extends State<CartePassagerView> {
                         ),
                       ],
                     ),
-                    // Le passager confirme lui-même (le chauffeur conduit).
                     if (t.enCours && _vm.etatPassager != EtatPassager.depose) ...[
                       const SizedBox(height: 10),
                       SizedBox(
@@ -490,7 +480,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     );
   }
 
-  /// Titre de la carte de suivi selon la phase.
+  /// Titre du panneau de suivi pour la phase [p].
   String _titrePhase(PhaseSuivi p) => switch (p) {
     PhaseSuivi.attente => 'Chauffeur trouvé',
     PhaseSuivi.enRoute => 'Ton chauffeur est en route',
@@ -499,7 +489,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     PhaseSuivi.depose || PhaseSuivi.termine => 'Trajet terminé',
   };
 
-  /// Phrase sous le titre (jamais d'adresse du chauffeur).
+  /// Texte sous le titre pour la phase [p].
   String _detailPhase(PhaseSuivi p) => switch (p) {
     PhaseSuivi.attente => 'En attente de son départ.',
     PhaseSuivi.enRoute =>
@@ -509,14 +499,14 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     PhaseSuivi.depose || PhaseSuivi.termine => 'Merci d\'avoir voyagé avec Wigo.',
   };
 
-  /// Confirme l'étape suivante (à bord, puis arrivé) et affiche le résultat.
+  /// Confirme l'étape suivante du passager et affiche le résultat.
   Future<void> _confirmer() async {
     final message = await _vm.confirmerEtape();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// Crée (ou réutilise) le lien de suivi et l'affiche avec un bouton Copier.
+  /// Affiche le lien de suivi avec un bouton pour le copier.
   /// Source : https://api.flutter.dev/flutter/services/Clipboard-class.html
   Future<void> _partager() async {
     final lien = await _vm.creerLienSuivi();
@@ -564,15 +554,18 @@ class _CartePassagerViewState extends State<CartePassagerView> {
     );
   }
 
-  /// Appeler le chauffeur : message temporaire (pas encore de numéro au
-  /// modèle ; à brancher avec url_launcher et un lien tel:).
+  /// Appelle le chauffeur.
+  ///
+  /// TODO: ouvrir un lien `tel:` quand le numéro sera dans le modèle.
   void _appeler() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Appel du chauffeur — à venir')),
     );
   }
 
-  /// Messagerie : message temporaire (le chat viendra en dernier).
+  /// Ouvre la messagerie.
+  ///
+  /// TODO: brancher le chat.
   void _message() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Messagerie — à venir')),

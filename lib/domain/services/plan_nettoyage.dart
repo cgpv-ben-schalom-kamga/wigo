@@ -1,33 +1,32 @@
 import '../models/demande.dart';
 import '../models/trajet.dart';
 
-/// classe definissant ce que le nettoyage doit effacer à un instant donné.
+/// Données à effacer ou archiver lors d'un nettoyage.
 ///
-/// Regles: une demande expire à son heure souhaitée + 5 min puis elle est effacée ;
-/// un trajet terminé reste lisible 15 min (lien de suivi) puis est marqué dans le journal.
+/// Cahier d'analyse : une demande est effacée après son heure + 5 min ; un
+/// trajet terminé reste lisible 15 min (lien de suivi), puis passe au journal.
 class PlanNettoyage {
   const PlanNettoyage({required this.demandes, required this.trajets});
 
-  /// Délai après la fin d'un trajet avant son archivage
+  /// Délai entre la fin d'un trajet et son archivage.
   static const delaiApresFin = Duration(minutes: 15);
 
-  /// liste des ids des demandes expirées à supprimer.
+  /// Identifiants des demandes expirées à supprimer.
   final List<String> demandes;
 
   /// Trajets terminés à archiver dans le journal puis à supprimer.
   final List<Trajet> trajets;
 
-  /// Vrai s'il n'y a rien à effacer.
+  /// Indique s'il n'y a rien à effacer.
   bool get vide => demandes.isEmpty && trajets.isEmpty;
 
-  /// Definition du plan de nettoyage des données
-  /// en fonction des données lues et des heures
+  /// Calcule le plan à partir des données lues et de l'heure [maintenant].
   factory PlanNettoyage.calculer({
     required List<Demande> demandes,
     required List<Trajet> trajets,
     required DateTime maintenant,
   }) {
-    // Demandes encore liées à un trajet existant : effacées avec ce trajet.
+    // Une demande liée à un trajet existant est effacée avec ce trajet.
     final liees = {
       for (final t in trajets)
         for (final p in t.passagersAcceptes) p.demandeId,

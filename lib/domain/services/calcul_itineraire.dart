@@ -2,13 +2,14 @@ import '../models/lieu.dart';
 
 /// Calcul d'itinéraire utilisé par le matching et les cartes.
 ///
-/// Implémenté par [ItineraireService] (Mapbox Directions) ;
+/// L'implémentation de l'application est `ItineraireService` (Mapbox) ; les
+/// tests utilisent une version factice.
 abstract interface class CalculItineraire {
 
-  /// Durée en secondes entre deux points consécutifs.
+  /// Durées en secondes entre chaque paire de [points] consécutifs.
   Future<List<int>> dureesSegments(List<Lieu> points);
 
-  /// Points (latitude, longitude) qui dessinent la route passant par
-  /// les points, pour l'afficher sur une carte.
+  /// Points de la route qui passe par [points], pour la dessiner sur une
+  /// carte.
   Future<List<({double lat, double lng})>> traceRoute(List<Lieu> points);
 }

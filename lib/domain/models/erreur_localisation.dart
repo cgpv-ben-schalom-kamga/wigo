@@ -7,7 +7,9 @@ enum CauseLocalisation {
   delai,
 }
 
-/// Classe definissant les erreurs prévu dans l'application
+/// Erreur levée quand la position de l'appareil ne peut pas être utilisée.
+///
+/// L'écran affiche un message adapté à sa [cause].
 class ErreurLocalisation implements Exception {
   const ErreurLocalisation(this.cause);
 

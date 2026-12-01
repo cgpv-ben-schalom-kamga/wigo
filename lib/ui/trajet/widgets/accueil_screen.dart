@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-
 import '../../core/themes/app_theme.dart';
 
-/// Onglet Accueil (maquette) : en-tête, les deux actions principales, un
-/// rappel du ramassage et un carrousel d'annonces en bas.
+/// Onglet Accueil, avec les deux actions principales de l'application.
 class AccueilScreen extends StatelessWidget {
   const AccueilScreen({super.key});
 
@@ -59,7 +57,7 @@ class AccueilScreen extends StatelessWidget {
     );
   }
 
-  /// En-tête marine avec le logo et le nom de l'app.
+  /// En-tête de l'accueil.
   Widget _entete(BuildContext context) {
     final haut = MediaQuery.of(context).padding.top;
     return Container(
@@ -109,7 +107,7 @@ class AccueilScreen extends StatelessWidget {
     );
   }
 
-  /// Carte cliquable d'une action principale (Je conduis / Je cherche).
+  /// Bouton d'une action principale : chercher un trajet ou conduire.
   Widget _carteAction(
     BuildContext context, {
     required IconData icone,
@@ -172,7 +170,7 @@ class AccueilScreen extends StatelessWidget {
     );
   }
 
-  /// Bandeau orange qui rappelle le principe du ramassage.
+  /// Bandeau qui rappelle le principe du ramassage.
   Widget _bandeauRamassage() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -209,8 +207,9 @@ class AccueilScreen extends StatelessWidget {
     );
   }
 
-  /// Zone publicitaire : carrousel horizontal d'annonces (vides pour
-  /// l'instant).
+  /// Carrousel d'annonces.
+  ///
+  /// TODO: brancher de vraies annonces.
   Widget _carrouselAnnonces() {
     const annonces = [
       (titre: 'Espace publicitaire', fond: Color(0xFFE6F0FB), icone: Color(0xFF89AAD0)),
@@ -249,7 +248,7 @@ class AccueilScreen extends StatelessWidget {
     );
   }
 
-  /// Une carte d'annonce du carrousel.
+  /// Carte d'une annonce du carrousel.
   Widget _annonce(({String titre, Color fond, Color icone}) a) {
     return Container(
       width: 232,

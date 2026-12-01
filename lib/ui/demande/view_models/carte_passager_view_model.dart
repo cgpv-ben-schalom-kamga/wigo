@@ -14,9 +14,10 @@ import '../../../domain/services/calcul_itineraire.dart';
 import '../../../domain/services/regle_confirmation.dart';
 import '../../../domain/services/regle_suivi.dart';
 
-/// Carte du passager : pour la demande choisie, affiche sa propre route.
-/// Quand un chauffeur accepte, son heure d'arrivée au ramassage s'affiche ;
-/// son point n'apparaît qu'en approche puis sur le tronçon du passager
+/// État de la carte du passager pour la demande choisie.
+///
+/// Affiche la route du passager, puis l'heure d'arrivée du chauffeur qui l'a
+/// accepté. Le point du chauffeur suit les règles de [RegleSuivi].
 class CartePassagerViewModel extends ChangeNotifier {
   CartePassagerViewModel({
     required DemandeRepository demandeRepository,
@@ -42,42 +43,44 @@ class CartePassagerViewModel extends ChangeNotifier {
   late final StreamSubscription<List<Demande>> _abonnementDemandes;
   late final StreamSubscription<List<Trajet>> _abonnementTrajets;
 
-  /// Écoute de la position publique du chauffeur accepté.
+  /// Abonnement à la position du chauffeur accepté.
   StreamSubscription<PositionChauffeur?>? _abonnementPosition;
-  /// Dernière position GPS reçue du chauffeur.
+
+  /// Dernière position reçue du chauffeur.
   PositionChauffeur? _positionLive;
 
-  /// Lien de suivi déjà créé pour la demande choisie.
+  /// Lien de suivi créé pour la demande choisie, ou null.
   String? _lienSuivi;
   String? get lienSuivi => _lienSuivi;
 
-  /// Vrai pendant la création du lien.
+  /// Indique si le lien de suivi est en cours de création.
   bool _creationLien = false;
   bool get creationLien => _creationLien;
 
-  /// Vrai une fois l'écran fermé.
+  /// Indique si le view model a été libéré.
   bool _ferme = false;
 
-  /// Numéros des derniers calculs (route du passager, suivi du chauffeur) :
-  /// un résultat plus ancien est ignoré.
+  /// Numéros des derniers calculs, pour ignorer un résultat périmé.
   int _calcul = 0;
   int _calculSuivi = 0;
 
   List<Demande> _demandes = const [];
 
-  /// Demandes du passager encore pertinentes (actives ou déjà jumelées).
+  /// Demandes actives ou déjà acceptées par un chauffeur.
   List<Demande> get demandes => _demandes;
 
-  /// Tous les trajets, pour retrouver celui qui a accepté la demande.
+  /// Trajets publiés, pour retrouver celui qui a accepté la demande.
   List<Trajet> _trajets = const [];
 
+  /// Indique si les demandes sont en cours de chargement.
   bool _chargementDemandes = true;
   bool get chargementDemandes => _chargementDemandes;
 
+  /// Demande affichée sur la carte.
   Demande? _demandeChoisie;
   Demande? get demandeChoisie => _demandeChoisie;
 
-  /// Tracé de la route du passager (départ vers arrivée).
+  /// Tracé de la route du passager.
   List<LatLng> _traceMoi = const [];
   List<LatLng> get traceMoi => _traceMoi;
 
@@ -85,41 +88,43 @@ class CartePassagerViewModel extends ChangeNotifier {
   Trajet? _chauffeur;
   Trajet? get chauffeur => _chauffeur;
 
-  /// Étape du suivi (attente, en route, approche, à bord, déposé, terminé).
+  /// Étape actuelle du suivi.
   PhaseSuivi _phase = PhaseSuivi.attente;
   PhaseSuivi get phase => _phase;
 
-  /// Dernières mesures entre le chauffeur et les points du passager.
+  /// Dernières mesures entre le chauffeur et le ramassage ou la dépose.
   int? _minutesAuRamassage;
   double? _distanceDeposeM;
 
-  /// Heure du dernier calcul d'arrivée en direct (limité à un toutes les 30 s).
+  /// Heure du dernier calcul d'arrivée en direct, limité à un par 30 s.
   DateTime? _dernierCalculEta;
 
-  /// Calcul des distances en mètres.
+  /// Calculateur de distances entre deux points.
   static final _distance = Distance();
 
-  /// Position du chauffeur à afficher, ou null si elle doit rester cachée.
+  /// Position du chauffeur à afficher, ou null si elle reste cachée.
   LatLng? get positionChauffeur {
     final live = _positionLive;
     if (live == null || !RegleSuivi.pointVisible(_phase)) return null;
     return LatLng(live.lat, live.lng);
   }
 
-  /// Vrai quand le point du chauffeur est affiché.
+  /// Indique si le point du chauffeur est affiché.
   bool get suiviEnDirect => positionChauffeur != null;
 
-  /// Heure estimée d'arrivée du chauffeur au point de ramassage.
+  /// Heure estimée d'arrivée du chauffeur au ramassage.
   DateTime? _arriveeChauffeur;
   DateTime? get arriveeChauffeur => _arriveeChauffeur;
 
+  /// Indique si la route est en cours de calcul.
   bool _chargementCarte = false;
   bool get chargementCarte => _chargementCarte;
 
+  /// Message d'erreur à afficher, ou null.
   String? _erreur;
   String? get erreur => _erreur;
 
-  /// Nouvelle liste de demandes : garde les actives et les jumelées.
+  /// Met à jour les demandes et la demande choisie.
   void _surDemandes(List<Demande> liste) {
     _demandes = liste
         .where((d) =>
@@ -127,7 +132,6 @@ class CartePassagerViewModel extends ChangeNotifier {
             d.statut == StatutDemande.jumelee)
         .toList();
     _chargementDemandes = false;
-    // La demande choisie a pu changer de statut (acceptée) : on la rafraîchit.
     final id = _demandeChoisie?.id;
     if (id != null) {
       for (final d in _demandes) {
@@ -140,23 +144,21 @@ class CartePassagerViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Nouvelle liste de trajets : détecte si un chauffeur vient d'accepter.
+  /// Met à jour les trajets et relance le suivi si le chauffeur change.
   void _surTrajets(List<Trajet> liste) {
     _trajets = liste;
-    // Un chauffeur vient d'accepter (ou a changé) : on recalcule le suivi.
     final avant = _chauffeur?.id;
     final nouveau = _trouverChauffeur();
     if (avant != nouveau?.id && _demandeChoisie != null) {
       _calculerSuivi();
     } else if (nouveau != null) {
-      // Même chauffeur : on garde sa version la plus récente (statut).
       _chauffeur = nouveau;
       _majPhase();
     }
     notifyListeners();
   }
 
-  /// Erreur de lecture des données.
+  /// Affiche une erreur de lecture des données.
   void _surErreur(Object _) {
     _chargementDemandes = false;
     _erreur = 'Impossible de charger les données.';
@@ -175,7 +177,7 @@ class CartePassagerViewModel extends ChangeNotifier {
     return null;
   }
 
-  /// Choisit une demande : trace sa route, puis cherche un chauffeur accepté.
+  /// Affiche [demande] et son éventuel chauffeur.
   Future<void> choisirDemande(Demande demande) async {
     _demandeChoisie = demande;
     _traceMoi = const [];
@@ -203,8 +205,7 @@ class CartePassagerViewModel extends ChangeNotifier {
     await _calculerSuivi();
   }
 
-  /// Si un chauffeur a accepté : écoute sa position et calcule l'heure
-  /// prévue à laquelle il arrive au ramassage.
+  /// Écoute le chauffeur accepté et calcule son heure prévue au ramassage.
   Future<void> _calculerSuivi() async {
     final d = _demandeChoisie;
     final t = _trouverChauffeur();
@@ -220,14 +221,14 @@ class CartePassagerViewModel extends ChangeNotifier {
     if (d == null || t == null) return;
     final id = ++_calculSuivi;
     try {
-      // Heure prévue : départ + trajet jusqu'au ramassage (arrêts des
-      // passagers acceptés avant compris). Seul l'horaire est montré.
+      // Départ du chauffeur + durée jusqu'au ramassage, en passant par les
+      // passagers acceptés avant.
       final durees = await _itineraire.dureesSegments(
         _pointsJusquAuRamassage(t, d),
       );
       if (_ferme || id != _calculSuivi) return;
       final sec = durees.fold<int>(0, (s, v) => s + v);
-      // Une heure calculée en direct (plus précise) n'est pas écrasée.
+      // On n'écrase pas une heure déjà calculée en direct.
       _arriveeChauffeur ??= t.dateHeure.add(Duration(seconds: sec));
     } catch (e) {
       if (_ferme || id != _calculSuivi) return;
@@ -237,7 +238,7 @@ class CartePassagerViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Écoute la position du chauffeur [trajetId] (arrête l'écoute précédente).
+  /// Remplace l'écoute de position par celle du trajet [trajetId].
   void _ecouterPosition(String? trajetId) {
     _abonnementPosition?.cancel();
     _abonnementPosition = null;
@@ -255,13 +256,12 @@ class CartePassagerViewModel extends ChangeNotifier {
   List<Lieu> _pointsJusquAuRamassage(Trajet t, Demande d) {
     final i = t.passagersAcceptes.indexWhere((p) => p.demandeId == d.id);
     if (i < 0) return [t.depart, d.depart];
-    // pointsItineraire = départ, (ramassage, dépose) par passager, arrivée :
-    // le ramassage du passager i est à l'indice 1 + 2i.
+    // pointsItineraire : départ, puis (ramassage, dépose) par passager, puis
+    // arrivée. Le ramassage du passager i est donc à l'indice 1 + 2i.
     return t.pointsItineraire.sublist(0, 2 + 2 * i);
   }
 
-  /// Nouvelle position du chauffeur : met à jour la distance à la dépose,
-  /// la phase et, avant le ramassage, l'heure d'arrivée.
+  /// Met à jour les mesures et la phase après une position du chauffeur.
   void _surNouvellePosition() {
     final p = _positionLive;
     final d = _demandeChoisie;
@@ -276,8 +276,7 @@ class CartePassagerViewModel extends ChangeNotifier {
     _rafraichirArrivee(ici);
   }
 
-  /// Recalcule l'heure d'arrivée au ramassage depuis la position du
-  /// chauffeur, en passant par les arrêts qui lui restent avant ce ramassage
+  /// Recalcule l'heure d'arrivée au ramassage depuis [ici].
   Future<void> _rafraichirArrivee(LatLng ici) async {
     final d = _demandeChoisie;
     if (d == null || _phase.index >= PhaseSuivi.aBord.index) return;
@@ -307,8 +306,7 @@ class CartePassagerViewModel extends ChangeNotifier {
     }
   }
 
-  /// Arrêts que le chauffeur doit encore faire avant le ramassage de [d] :
-  /// pour chaque passager accepté avant lui
+  /// Arrêts qui restent au chauffeur avant le ramassage de [d].
   List<Lieu> _arretsRestants(Trajet t, Demande d) {
     final arrets = <Lieu>[];
     for (final p in t.passagersAcceptes) {
@@ -319,7 +317,7 @@ class CartePassagerViewModel extends ChangeNotifier {
     return arrets;
   }
 
-  /// État du passager choisi sur le trajet du chauffeur (confirmé par lui).
+  /// État du passager choisi sur le trajet [t].
   EtatPassager _etatPassager(Trajet t) {
     final id = _demandeChoisie?.id;
     for (final p in t.passagersAcceptes) {
@@ -328,7 +326,7 @@ class CartePassagerViewModel extends ChangeNotifier {
     return EtatPassager.enAttente;
   }
 
-  /// Avance la phase du suivi selon [RegleSuivi].
+  /// Fait avancer la phase du suivi selon [RegleSuivi].
   void _majPhase() {
     final t = _chauffeur;
     if (t == null) {
@@ -344,24 +342,20 @@ class CartePassagerViewModel extends ChangeNotifier {
     );
   }
 
-  /// Crée le lien de suivi à partager (une seule fois par demande) et le
-  /// retourne.
-  /// Le lien couvre seulement le tronçon ramassage vers dépose ;
-  /// il s'active au départ et expire 15 min après la fin (géré par la page web).
-  /// État du passager choisi (en attente, à bord, déposé), ou null sans
-  /// chauffeur.
+  /// État du passager choisi, ou null sans chauffeur.
   EtatPassager? get etatPassager {
     final t = _chauffeur;
     return t == null ? null : _etatPassager(t);
   }
 
-  /// Vrai pendant une confirmation (lecture de la position, écriture).
+  /// Indique si une confirmation est en cours.
   bool _confirmation = false;
   bool get confirmation => _confirmation;
 
-  /// Le passager confirme lui-même l'étape suivante : « Je suis à bord »
-  /// puis « Je suis arrivé ». Acceptée seulement s'il est à moins de 150 m
-  /// du chauffeur. Retourne un message à afficher.
+  /// Confirme l'étape suivante du passager et retourne le message à afficher.
+  ///
+  /// Refusée si le passager est trop loin du chauffeur
+  /// ([RegleConfirmation.confirmationPassagerM]).
   Future<String> confirmerEtape() async {
     final t = _chauffeur;
     final d = _demandeChoisie;
@@ -399,6 +393,9 @@ class CartePassagerViewModel extends ChangeNotifier {
     }
   }
 
+  /// Lien de suivi de la demande choisie, créé au premier appel.
+  ///
+  /// Le lien ne couvre que le tronçon du passager.
   Future<String?> creerLienSuivi() async {
     final d = _demandeChoisie;
     final t = _chauffeur;
@@ -407,7 +404,7 @@ class CartePassagerViewModel extends ChangeNotifier {
     _creationLien = true;
     notifyListeners();
     try {
-      // Tracé du tronçon : réutilise la route déjà calculée si elle existe.
+      // Réutilise la route déjà calculée si elle existe.
       final trace = _traceMoi.isNotEmpty
           ? [for (final p in _traceMoi) (lat: p.latitude, lng: p.longitude)]
           : await _itineraire.traceRoute([d.depart, d.arrivee]);
@@ -417,7 +414,7 @@ class CartePassagerViewModel extends ChangeNotifier {
         ramassage: d.depart,
         depose: d.arrivee,
         trace: trace,
-        // Pas encore de profil chauffeur : valeurs neutres.
+        // TODO: utiliser le profil du chauffeur quand il existera.
         chauffeurPrenom: 'Chauffeur Wigo',
         chauffeurVehicule: 'Véhicule non renseigné',
         etat: _etatPassager(t),

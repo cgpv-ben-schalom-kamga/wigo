@@ -7,8 +7,7 @@ import '../../../data/services/identite_service.dart';
 import '../../../domain/models/trajet.dart';
 import '../../../domain/services/regle_trajet.dart';
 
-/// View model de la liste des trajets : écoute Firebase en temps réel et
-/// permet au chauffeur de supprimer ses propres trajets.
+/// État de la liste des trajets disponibles.
 class ListeTrajetsViewModel extends ChangeNotifier {
   ListeTrajetsViewModel({
     required this._trajetRepository,
@@ -27,23 +26,21 @@ class ListeTrajetsViewModel extends ChangeNotifier {
 
   final TrajetRepository _trajetRepository;
 
-  /// Identifiant de ce téléphone (null tant qu'il n'est pas lu).
+  /// Identifiant de l'appareil, ou null tant qu'il n'est pas lu.
   String? _monId;
 
-  /// Vrai une fois l'écran fermé.
+  /// Indique si le view model a été libéré.
   bool _ferme = false;
 
-  /// Vrai pendant une suppression.
+  /// Indique si une suppression est en cours.
   bool _enTraitement = false;
   bool get enTraitement => _enTraitement;
 
-  /// Vrai si le trajet a été publié depuis ce téléphone et peut encore être
-  /// modifié ou supprimé (pas démarré).
+  /// Indique si [t] a été publié depuis cet appareil et peut encore changer.
   bool gerable(Trajet t) =>
       _monId != null && t.chauffeurId == _monId && RegleTrajet.modifiable(t);
 
-  /// Supprime [t] et remet ses passagers en recherche. Retourne un message
-  /// d'erreur, ou null si la suppression a réussi.
+  /// Supprime [t] et retourne un message d'erreur, ou null si tout a réussi.
   Future<String?> supprimer(Trajet t) async {
     if (!gerable(t) || _enTraitement) return 'Ce trajet ne peut pas être supprimé.';
     _enTraitement = true;
@@ -62,21 +59,23 @@ class ListeTrajetsViewModel extends ChangeNotifier {
     }
   }
 
-  /// Abonnement au flux Firebase, à annuler à la fermeture.
+  /// Abonnement aux trajets.
   late final StreamSubscription<List<Trajet>> _abonnement;
 
+  /// Trajets non terminés, du départ le plus proche au plus lointain.
   List<Trajet> _trajets = const [];
   List<Trajet> get trajets => _trajets;
 
+  /// Indique si les trajets sont en cours de chargement.
   bool _chargement = true;
   bool get chargement => _chargement;
 
+  /// Message d'erreur à afficher, ou null.
   String? _erreur;
   String? get erreur => _erreur;
 
-  /// Reçoit la liste à jour et la trie du départ le plus proche au plus lointain.
+  /// Met à jour [trajets] à partir de [liste].
   void _surMiseAJour(List<Trajet> liste) {
-    // Les trajets terminés ne sont plus « disponibles ».
     _trajets = liste.where((t) => !t.termine).toList()
       ..sort((a, b) => a.dateHeure.compareTo(b.dateHeure));
     _chargement = false;
@@ -84,7 +83,7 @@ class ListeTrajetsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mémorise un message d'erreur affichable.
+  /// Affiche une erreur de lecture des trajets.
   void _surErreur(Object _) {
     _chargement = false;
     _erreur = 'Impossible de charger les trajets.';

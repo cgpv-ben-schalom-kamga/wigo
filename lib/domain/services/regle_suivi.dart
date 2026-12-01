@@ -1,35 +1,48 @@
 import '../models/trajet.dart';
 
-/// Étapes du suivi du trajet du chauffeur vues par le passager.
+/// Étape du suivi du chauffeur, vue par le passager.
 enum PhaseSuivi {
+  /// Le chauffeur n'a pas encore démarré.
   attente,
+
+  /// Démarré, à plus de [RegleSuivi.approcheMin] minutes du ramassage.
   enRoute,
-  // À 5 min ou moins du ramassage
+
+  /// À [RegleSuivi.approcheMin] minutes ou moins du ramassage.
   approche,
-  // Passager à bord (confirmé par le chauffeur)
+
+  /// Passager à bord.
   aBord,
+
+  /// Passager déposé.
   depose,
+
+  /// Trajet terminé.
   termine,
 }
 
-/// Quand le passager peut voir le chauffeur.
+/// Règles qui décident quand le passager voit le point du chauffeur.
 ///
-/// Affichage du point du chauffeur seulement
-/// quand il approche du ramassage, puis seulement sur le tronçon du passager.
-/// Le passager ne voit jamais l'itinéraire ni le départ du chauffeur.
+/// Cahier d'analyse : le point n'apparaît qu'à l'approche du ramassage, puis
+/// seulement sur le tronçon du passager ; jamais l'itinéraire ni le départ du
+/// chauffeur.
 abstract final class RegleSuivi {
-  /// Seuil d'approche en minutes.
+  /// Seuil d'approche en minutes (cahier d'analyse : `suivi.approcheMin`).
   static const approcheMin = 5;
 
-  /// Filet de sécurité : si le chauffeur oublie « Déposé », le passager est
-  /// considéré déposé quand le chauffeur passe à moins de 150 m de la dépose.
+  /// Distance à la dépose sous laquelle le passager est considéré déposé.
+  ///
+  /// Sert si personne n'a confirmé la dépose.
   static const arriveeDeposeM = 150.0;
 
-  /// Vrai si le point du chauffeur peut être montré au passager.
+  /// Indique si le point du chauffeur peut être montré pendant [phase].
   static bool pointVisible(PhaseSuivi phase) =>
       phase == PhaseSuivi.approche || phase == PhaseSuivi.aBord;
 
-  ///Determination de la phase suivante dans le suivi du trajet
+  /// Phase qui suit [actuelle] selon le trajet et les dernières mesures.
+  ///
+  /// Une phase ne recule jamais, sauf retour à [PhaseSuivi.attente] tant que
+  /// le trajet n'a pas démarré.
   static PhaseSuivi suivante({
     required PhaseSuivi actuelle,
     required StatutTrajet statut,
@@ -49,7 +62,7 @@ abstract final class RegleSuivi {
     }
     final proche =
         minutesAuRamassage != null && minutesAuRamassage <= approcheMin;
-    // Une fois en approche, on y reste même si l'estimation du temps depasse le seuil d'approche.
+    // On reste en approche même si l'estimation remonte au-dessus du seuil.
     if (proche || actuelle == PhaseSuivi.approche) return PhaseSuivi.approche;
     return PhaseSuivi.enRoute;
   }

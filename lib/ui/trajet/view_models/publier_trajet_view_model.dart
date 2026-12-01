@@ -13,9 +13,7 @@ import '../../../domain/models/lieu.dart';
 import '../../../domain/models/suggestion_lieu.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 
-/// État et logique de l'écran « Publier un trajet » (ou « Modifier le
-/// trajet »), y compris la carte de saisie : marqueur du départ, puis tracé
-/// dès que la destination est choisie.
+/// État de l'écran de publication ou de modification d'un trajet.
 class PublierTrajetViewModel extends ChangeNotifier {
 
   PublierTrajetViewModel({
@@ -25,7 +23,6 @@ class PublierTrajetViewModel extends ChangeNotifier {
     required this._identite,
     this._aModifier,
   }) {
-    // Modification : la carte part des adresses du trajet.
     final t = _aModifier;
     if (t != null) {
       _depart = t.depart;
@@ -39,43 +36,47 @@ class PublierTrajetViewModel extends ChangeNotifier {
   final CalculItineraire _itineraire;
   final IdentiteService _identite;
 
-  /// Trajet en cours de modification (null pour une nouvelle publication).
+  /// Trajet modifié, ou null pour une nouvelle publication.
   final Trajet? _aModifier;
 
-  /// Vrai si l'écran modifie un trajet existant.
+  /// Indique si l'écran modifie un trajet existant.
   bool get estModification => _aModifier != null;
 
-  /// Faux si l'heure et les adresses sont verrouillées (passager accepté).
+  /// Indique si l'heure et les adresses peuvent changer.
   bool get itineraireModifiable {
     final t = _aModifier;
     return t == null || RegleTrajet.itineraireModifiable(t);
   }
 
+  /// Indique si l'enregistrement est en cours.
   bool _enCours = false;
   bool get enCours => _enCours;
 
+  /// Message d'erreur à afficher, ou null.
   String? _erreur;
   String? get erreur => _erreur;
 
-  // --- État de la carte de saisie ---
-
+  /// Départ choisi, ou null.
   Lieu? _depart;
   Lieu? get depart => _depart;
   LatLng? get departPoint =>
       _depart == null ? null : LatLng(_depart!.lat, _depart!.lng);
 
+  /// Destination choisie, ou null.
   Lieu? _arrivee;
   Lieu? get arrivee => _arrivee;
   LatLng? get arriveePoint =>
       _arrivee == null ? null : LatLng(_arrivee!.lat, _arrivee!.lng);
 
+  /// Tracé du départ à la destination.
   List<LatLng> _trace = const [];
   List<LatLng> get trace => _trace;
 
+  /// Indique si le tracé est en cours de calcul.
   bool _chargementTrace = false;
   bool get chargementTrace => _chargementTrace;
 
-  /// Numéro du dernier calcul de tracé (un résultat plus ancien est ignoré).
+  /// Numéro du dernier calcul de tracé, pour ignorer un résultat périmé.
   int _calculTrace = 0;
 
   /// Suggestions d'adresses pour [texte].
@@ -84,27 +85,27 @@ class PublierTrajetViewModel extends ChangeNotifier {
   /// Coordonnées de la suggestion choisie.
   Future<Lieu> choisirLieu(SuggestionLieu s) => _lieuRepository.choisir(s);
 
-  /// Lieu de la position actuelle (bouton « Utiliser ma position »).
+  /// Lieu correspondant à la position de l'appareil.
   Future<Lieu> lieuActuel() => _lieuRepository.lieuActuel();
 
-  /// Ouvre les paramètres de l'app (permission de localisation refusée).
+  /// Ouvre les paramètres de l'application.
   Future<void> ouvrirParametres() => _lieuRepository.ouvrirParametres();
 
-  /// Nouveau départ choisi (ou effacé) : met à jour le marqueur et le tracé.
+  /// Remplace le départ et met à jour le tracé.
   void majDepart(Lieu? lieu) {
     _depart = lieu;
     _recalculerTrace();
     notifyListeners();
   }
 
-  /// Nouvelle destination choisie (ou effacée) : met à jour le tracé.
+  /// Remplace la destination et met à jour le tracé.
   void majArrivee(Lieu? lieu) {
     _arrivee = lieu;
     _recalculerTrace();
     notifyListeners();
   }
 
-  /// Calcule le tracé départ → arrivée quand les deux sont connus.
+  /// Calcule le tracé quand le départ et la destination sont connus.
   Future<void> _recalculerTrace() async {
     if (_depart == null || _arrivee == null) {
       _trace = const [];
@@ -134,9 +135,9 @@ class PublierTrajetViewModel extends ChangeNotifier {
   List<LatLng> _versLatLng(List<({double lat, double lng})> pts) =>
       [for (final p in pts) LatLng(p.lat, p.lng)];
 
-  /// Publie le trajet, ou enregistre la modification. Refuse si ce téléphone
-  /// a déjà un trajet actif qui part le même jour à la même heure. Retourne
-  /// `true` si l'enregistrement a réussi.
+  /// Publie ou modifie le trajet et indique si l'enregistrement a réussi.
+  ///
+  /// Refusé en cas de conflit d'horaire ([RegleTrajet.conflitHoraire]).
   Future<bool> publier({
     required Lieu depart,
     required Lieu arrivee,
@@ -164,8 +165,9 @@ class PublierTrajetViewModel extends ChangeNotifier {
         return false;
       }
 
-      // Firebase met l'écriture en file hors-ligne sans jamais répondre :
-      // le timeout coupe l'attente pour ne pas bloquer le spinner.
+      // Hors ligne, Firebase garde l'écriture en attente sans répondre ;
+      // le délai maximal évite un chargement sans fin.
+      // Source : https://firebase.google.com/docs/database/flutter/offline-capabilities
       final existant = _aModifier;
       if (existant != null) {
         await _trajetRepository
@@ -177,7 +179,7 @@ class PublierTrajetViewModel extends ChangeNotifier {
             ))
             .timeout(const Duration(seconds: 10));
       } else {
-        // L'id reste vide : Firebase génère la vraie clé avec push().
+        // L'id reste vide : la clé est créée par Firebase.
         final trajet = Trajet(
           id: '',
           depart: depart,

@@ -9,8 +9,7 @@ import '../../../domain/services/matching_service.dart';
 import '../../core/themes/app_theme.dart';
 import '../view_models/correspondances_view_model.dart';
 
-/// Passagers compatibles avec un trajet, du meilleur au moins bon, avec la
-/// couleur du détour et un bouton Accepter.
+/// Écran des passagers compatibles avec un trajet.
 class CorrespondancesScreen extends StatefulWidget {
   const CorrespondancesScreen({super.key, required this.trajet});
 
@@ -40,25 +39,25 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
     super.dispose();
   }
 
-  /// Heure au format « 08:05 ».
+  /// Heure de [d] au format HH:mm.
   String _hhmm(DateTime d) =>
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-  /// Couleur d'affichage d'un détour.
+  /// Couleur affichée pour la tranche de détour [c].
   Color _couleur(CouleurDetour c) => switch (c) {
     CouleurDetour.vert => WigoCouleurs.vert,
     CouleurDetour.orange => WigoCouleurs.orange,
     CouleurDetour.rouge => const Color(0xFFE23B3B),
   };
 
-  /// Petit rond de couleur.
+  /// Pastille ronde de [couleur].
   Widget _pastille(Color couleur, {double taille = 10}) => Container(
     width: taille,
     height: taille,
     decoration: BoxDecoration(color: couleur, shape: BoxShape.circle),
   );
 
-  /// Rappel du trajet en tête de liste (carte marine).
+  /// Résumé du trajet [t] en tête de liste.
   Widget _enTete(Trajet t) {
     final acceptes = t.passagersAcceptes.length;
     return Container(
@@ -117,7 +116,7 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
     ),
   );
 
-  /// Un élément de la légende.
+  /// Élément de la légende.
   Widget _itemLegende(Color c, String texte) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -134,7 +133,7 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
     ],
   );
 
-  /// Carte d'un passager compatible avec son bouton Accepter.
+  /// Carte du passager compatible [c].
   Widget _carte(Correspondance c) {
     final d = c.demande;
     final couleur = _couleur(c.couleur);
@@ -151,7 +150,6 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
       padding: const EdgeInsets.fromLTRB(0, 14, 14, 14),
       child: Row(
         children: [
-          // Bande colorée à gauche (couleur du détour).
           Container(width: 4, height: 56, color: couleur),
           const SizedBox(width: 12),
           Expanded(

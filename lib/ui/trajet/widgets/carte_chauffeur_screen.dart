@@ -15,11 +15,7 @@ import '../../core/themes/app_theme.dart';
 import '../../core/widgets/carte_wigo.dart';
 import '../view_models/carte_chauffeur_view_model.dart';
 
-/// Vue chauffeur de l'onglet Carte (affichée dans [CarteScreen]).
-///
-/// Le chauffeur choisit un trajet : la carte montre son itinéraire et les
-/// passagers compatibles, colorés selon le détour. Toucher un marqueur
-/// ouvre une bulle avec les infos et le bouton Accepter.
+/// Vue chauffeur de l'onglet Carte, affichée dans [CarteScreen].
 class CarteChauffeurView extends StatefulWidget {
   const CarteChauffeurView({super.key});
 
@@ -32,7 +28,6 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
   final _carteCtrl = MapController();
   int _dernierRecadrage = -1;
 
-  /// Crée le view model et recadre la carte quand l'itinéraire change.
   @override
   void initState() {
     super.initState();
@@ -55,7 +50,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
     super.dispose();
   }
 
-  /// Cadre la caméra sur l'itinéraire principal quand il change.
+  /// Cadre la caméra sur l'itinéraire principal.
   void _recadrer() {
     final route = _vm.routeBase;
     if (route.length < 2) return;
@@ -70,18 +65,18 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
     } catch (_) {}
   }
 
-  /// Couleur d'affichage d'un détour.
+  /// Couleur affichée pour la tranche de détour [c].
   Color _couleur(CouleurDetour c) => switch (c) {
     CouleurDetour.vert => WigoCouleurs.vert,
     CouleurDetour.orange => WigoCouleurs.orange,
     CouleurDetour.rouge => Colors.red,
   };
 
-  /// Heure au format « 08:05 ».
+  /// Heure de [d] au format HH:mm.
   String _hhmm(DateTime d) =>
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-  /// Durée lisible : « 45 min » ou « 1h 05 ».
+  /// Durée de [sec] secondes, en heures et minutes.
   String _duree(int sec) {
     final min = (sec / 60).round();
     final h = min ~/ 60;
@@ -116,7 +111,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
     );
   }
 
-  /// Bandeau noir en bas avec le message d'erreur.
+  /// Bandeau du message d'erreur.
   Widget _bandeauErreur() => Positioned(
     left: 0,
     right: 0,
@@ -132,7 +127,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
     ),
   );
 
-  /// Menu déroulant en haut pour choisir un de ses trajets.
+  /// Menu de choix du trajet affiché.
   Widget _selecteurTrajet() {
     if (_vm.chargementTrajets) {
       return const Positioned(
@@ -181,8 +176,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
     );
   }
 
-  /// Carte : itinéraire principal, passagers compatibles, ramassages
-  /// acceptés et bulle du passager sélectionné.
+  /// Carte avec l'itinéraire, les passagers compatibles et acceptés.
   Widget _carte() {
     final sel = _vm.demandeSelectionnee;
     final t = _vm.trajetChoisi;
@@ -238,7 +232,6 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
     }
     if (selectionnee != null) polylignes.add(selectionnee);
 
-    // Ramassages déjà acceptés : pastilles marine numérotées.
     final acceptes = _vm.passagersAcceptes;
     for (var i = 0; i < acceptes.length; i++) {
       final p = acceptes[i];
@@ -267,7 +260,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
       );
     }
 
-    // Bulle du passager sélectionné, ajoutée en dernier pour être au-dessus.
+    // Ajoutée en dernier pour être dessinée au-dessus des autres marqueurs.
     if (ctSel != null) marqueurs.add(_bulle(ctSel));
 
     return CarteWigo(
@@ -278,7 +271,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
     );
   }
 
-  /// Bulle d'infos au-dessus du marqueur du passager sélectionné.
+  /// Bulle d'informations au-dessus du passager de [ct].
   Marker _bulle(CorrespondanceTracee ct) {
     final c = ct.correspondance;
     final d = c.demande;
@@ -287,12 +280,12 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
       point: LatLng(d.depart.lat, d.depart.lng),
       width: 250,
       height: 200,
-      // topCenter : la bulle entière est placée au-dessus du point.
+      // topCenter place toute la bulle au-dessus du point.
       alignment: Alignment.topCenter,
       child: Align(
         alignment: Alignment.bottomCenter,
         child: Padding(
-        // Laisse la place de l'icône du marqueur (46 px) sous la pointe.
+        // Laisse la place de l'icône du marqueur sous la pointe.
         padding: const EdgeInsets.only(bottom: 44),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -384,7 +377,6 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
                 ),
               ),
             ),
-            // Petite pointe vers le marqueur.
             CustomPaint(
               size: const Size(16, 8),
               painter: _PointePainter(),
@@ -396,8 +388,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
     );
   }
 
-  /// Bandeau sous le menu : heure d'arrivée, durée, places, passagers
-  /// acceptés (bouton Appeler) et bouton Démarrer / Terminer.
+  /// Bandeau d'informations du trajet choisi et de ses passagers.
   Widget _bandeauInfo() {
     final t = _vm.trajetChoisi!;
     final arrivee = _vm.arriveeEstimee;
@@ -493,8 +484,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
     );
   }
 
-  /// Bouton d'étape d'un passager (trajet en cours seulement) : « À bord »
-  /// quand il attend, puis « Déposé » ; rien une fois déposé.
+  /// Bouton qui fait passer [p] à l'étape suivante pendant le trajet.
   Widget _actionPassager(Trajet t, PassagerAccepte p) {
     if (!t.enCours || p.etat == EtatPassager.depose) {
       return const SizedBox.shrink();
@@ -519,7 +509,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
     );
   }
 
-  /// Bouton selon l'étape : Démarrer, Terminer, ou « Trajet terminé ».
+  /// Bouton principal du trajet [t] selon son statut.
   Widget _boutonTrajet(Trajet t) {
     if (t.termine) {
       return Row(
@@ -563,7 +553,6 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
               ),
             ),
           ),
-          // Rouvre Google Maps (arrêts restants mis à jour).
           IconButton(
             tooltip: 'Navigation (Google Maps)',
             visualDensity: VisualDensity.compact,
@@ -597,8 +586,9 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
     );
   }
 
-  /// Appeler un passager : message temporaire (pas encore de numéro au
-  /// modèle ; à brancher avec url_launcher et un lien tel:).
+  /// Appelle le passager [p].
+  ///
+  /// TODO: ouvrir un lien `tel:` quand le numéro sera dans le modèle.
   void _appeler(PassagerAccepte p) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Appel du passager « ${p.depart.libelle} » — à venir')),
@@ -606,7 +596,7 @@ class _CarteChauffeurViewState extends State<CarteChauffeurView> {
   }
 }
 
-/// Petit triangle blanc sous la bulle, pointant vers le marqueur.
+/// Pointe de la bulle, dirigée vers le marqueur.
 /// Source : https://api.flutter.dev/flutter/rendering/CustomPainter-class.html
 class _PointePainter extends CustomPainter {
   @override

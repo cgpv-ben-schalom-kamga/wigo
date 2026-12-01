@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// Ossature de l'application : l'onglet courant et la barre du bas.
+/// Structure commune des onglets, avec la barre de navigation du bas.
 class ScaffoldAvecNav extends StatelessWidget {
   const ScaffoldAvecNav({super.key, required this.navigationShell});
 
-  /// Fournie par le routeur : connaît l'onglet courant et sait en changer.
+  /// Onglets fournis par le routeur.
   final StatefulNavigationShell navigationShell;
 
   void _allerA(int index) {
-    // Retoucher l'onglet actif ramène à sa racine (ferme les écrans empilés).
+    // Toucher l'onglet actif ramène à son premier écran.
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,

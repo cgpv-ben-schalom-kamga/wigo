@@ -24,22 +24,20 @@ import 'data/services/itineraire_service.dart';
 import 'domain/services/calcul_itineraire.dart';
 import 'domain/services/matching_service.dart';
 
-/// Point d'entrée de l'application
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialisation de Firebase
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // Nettoyage des données expirées : au lancement puis toutes les 5 min.
+  // Nettoyage de la base au lancement, puis toutes les 5 minutes.
   NettoyageRepository(firebaseService: FirebaseDbService()).demarrer();
   runApp(const WigoApp());
 }
 
-/// Racine de l'application
-/// Fournit les dépendances et branche le routeur.
+/// Racine de l'application : fournit les services et le routeur.
 class WigoApp extends StatelessWidget {
   const WigoApp({super.key});
 
@@ -57,7 +55,8 @@ class WigoApp extends StatelessWidget {
         Provider(create: (_) => IdentiteService()),
         Provider(create: (_) => NavigationService()),
         Provider(create: (_) => GeocodageService()),
-        // Exposé sous son interface : le matching ne connaît pas Mapbox.
+        // Fourni sous son interface pour que le matching ne dépende pas de
+        // Mapbox.
         Provider<CalculItineraire>(create: (_) => ItineraireService()),
         Provider(
           create: (context) =>

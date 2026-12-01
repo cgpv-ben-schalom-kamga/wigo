@@ -21,7 +21,6 @@ final ThemeData appTheme = ThemeData(
     backgroundColor: WigoCouleurs.marine,
     foregroundColor: Colors.white,
   ),
-  // Barre du bas comme la maquette : fond blanc, onglet actif en bleu.
   navigationBarTheme: NavigationBarThemeData(
     backgroundColor: Colors.white,
     surfaceTintColor: Colors.transparent,

@@ -1,10 +1,12 @@
 import 'lieu.dart';
 
+/// Heure visée par le passager : départ ou arrivée.
 enum TypeHeure {
   depart,
   arrivee
 }
 
+/// Étape d'une demande, de sa publication à son jumelage.
 enum StatutDemande {
   active,
   jumelee,
@@ -12,17 +14,22 @@ enum StatutDemande {
   annulee
 }
 
+/// Demande de trajet publiée par un passager.
 class Demande {
   final String id;
   final Lieu depart;
   final Lieu arrivee;
   final TypeHeure typeHeure;
 
+  /// Heure de départ ou d'arrivée voulue, selon [typeHeure].
   final DateTime heureSouhaitee;
   final int nbPersonnes;
   final StatutDemande statut;
   final DateTime creeLe;
 
+  /// Heure après laquelle la demande n'est plus proposée.
+  ///
+  /// Cahier d'analyse : heure souhaitée + 5 minutes.
   final DateTime expireLe;
 
   const Demande({
@@ -37,6 +44,9 @@ class Demande {
     required this.expireLe,
   });
 
+  /// Convertit la demande pour l'écrire dans la base de données.
+  ///
+  /// Les énumérations sont stockées en texte avec `.name`.
   Map<String, Object?> toMap() => {
     'depart': depart.toMap(),
     'arrivee': arrivee.toMap(),
@@ -48,6 +58,9 @@ class Demande {
     'expireLe': expireLe.toIso8601String(),
   };
 
+  /// Crée une demande à partir des données lues dans la base.
+  ///
+  /// Source : https://api.dart.dev/stable/dart-core/EnumByName/byName.html
   factory Demande.fromMap(String id, Map<String, Object?> map) => Demande(
     id: id,
     depart: Lieu.fromMap(Map<Object?, Object?>.from(map['depart'] as Map)),

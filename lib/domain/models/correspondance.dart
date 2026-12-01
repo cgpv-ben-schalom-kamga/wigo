@@ -1,15 +1,16 @@
 import 'demande.dart';
 import 'trajet.dart';
 
-/// Couleur d'un détour, selon les minutes ajoutées au trajet du conducteur.
+/// Couleur d'un détour selon les minutes ajoutées au trajet du chauffeur.
 enum CouleurDetour {
   vert,
   orange,
   rouge
 }
 
-/// Classe definissant les seuils de matchings (ecart maximum entre les heures de
-/// départs souhaités et temps maximal d'un detour pour un chauffeur)
+/// Seuils au-delà desquels une correspondance est écartée.
+///
+/// Cahier d'analyse : écart max 15 min, détour max 20 min (proposés).
 class ParametresMatching {
   const ParametresMatching({
     this.ecartMaxMin = 15,
@@ -20,9 +21,10 @@ class ParametresMatching {
   final int detourMaxMin;
 }
 
-/// Base commune des deux correspondances : les mesures (écart, détour,
-/// heures estimées) et les règles du cahier qui en découlent (tranche
-/// d'écart, couleur du détour)
+/// Mesures communes aux deux sens du matching.
+///
+/// La tranche d'écart et la couleur du détour sont calculées ici une seule
+/// fois pour [Correspondance] et [CorrespondanceTrajet].
 abstract class MesuresCorrespondance {
   const MesuresCorrespondance({
     required this.ecartMin,
@@ -34,8 +36,9 @@ abstract class MesuresCorrespondance {
   /// Écart en minutes entre l'heure estimée et l'heure souhaitée.
   final int ecartMin;
 
-  /// Minutes ajoutées au trajet du chauffeur : trajet avec le passager moins
-  /// trajet direct.
+  /// Minutes ajoutées au trajet du chauffeur par ce passager.
+  ///
+  /// Durée avec le passager moins durée du trajet direct, jamais négative.
   final int detourMin;
 
   /// Heure estimée d'arrivée du chauffeur au ramassage.
@@ -44,7 +47,8 @@ abstract class MesuresCorrespondance {
   /// Heure estimée à laquelle le passager est déposé.
   final DateTime deposeEstimee;
 
-  /// Tranche d'écart pour le classement
+  /// Tranche d'écart utilisée pour le classement : 0 (0-5 min), 1 (6-10 min)
+  /// ou 2 (au-delà).
   int get trancheEcart => ecartMin <= 5 ? 0 : (ecartMin <= 10 ? 1 : 2);
 
   /// Couleur du détour : vert 0-5 min, orange 6-10 min, rouge au-delà.
@@ -55,8 +59,7 @@ abstract class MesuresCorrespondance {
   };
 }
 
-/// Classe representant une demande de covoiturage
-/// compatible avec le trajet du chauffeur (affichage cote chauffeur)
+/// Demande de passager compatible avec le trajet d'un chauffeur.
 class Correspondance extends MesuresCorrespondance {
   const Correspondance({
     required this.demande,
@@ -66,12 +69,11 @@ class Correspondance extends MesuresCorrespondance {
     required super.deposeEstimee,
   });
 
-  /// La demande proposée au chauffeur.
+  /// Demande proposée au chauffeur.
   final Demande demande;
 }
 
-/// Classe representant le trajet d'un chauffeur compatible avec
-/// la demande de trajet d'un passager (affichage cote passager)
+/// Trajet de chauffeur compatible avec la demande d'un passager.
 class CorrespondanceTrajet extends MesuresCorrespondance {
   const CorrespondanceTrajet({
     required this.trajet,
@@ -81,6 +83,6 @@ class CorrespondanceTrajet extends MesuresCorrespondance {
     required super.deposeEstimee,
   });
 
-  /// Le trajet proposé au passager.
+  /// Trajet proposé au passager.
   final Trajet trajet;
 }

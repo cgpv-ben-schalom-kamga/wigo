@@ -9,8 +9,7 @@ import '../../../domain/models/suggestion_lieu.dart';
 import '../../../data/repositories/lieu_repository.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 
-/// État et logique de l'écran « Je cherche un trajet », y compris la carte de
-/// saisie : marqueur du départ, puis tracé dès que la destination est choisie.
+/// État de l'écran de publication d'une demande et de sa carte.
 class PublierDemandeViewModel extends ChangeNotifier {
   PublierDemandeViewModel({
     required this._demandeRepository,
@@ -22,36 +21,39 @@ class PublierDemandeViewModel extends ChangeNotifier {
   final LieuRepository _lieuRepository;
   final CalculItineraire _itineraire;
 
-  // TODO: PROVISOIRE : ces valeurs viendront plus tard du nœud `parametres`
-  // (demande.maxPersonnes et demande.expirationApresMin).
+  // TODO: lire ces valeurs dans `parametres/demande`.
   static const maxPersonnes = 4;
   static const _expirationApresMin = 5;
 
+  /// Indique si la publication est en cours.
   bool _enCours = false;
   bool get enCours => _enCours;
 
+  /// Message d'erreur à afficher, ou null.
   String? _erreur;
   String? get erreur => _erreur;
 
-  // --- État de la carte de saisie ---
-
+  /// Départ choisi, ou null.
   Lieu? _depart;
   Lieu? get depart => _depart;
   LatLng? get departPoint =>
       _depart == null ? null : LatLng(_depart!.lat, _depart!.lng);
 
+  /// Destination choisie, ou null.
   Lieu? _arrivee;
   Lieu? get arrivee => _arrivee;
   LatLng? get arriveePoint =>
       _arrivee == null ? null : LatLng(_arrivee!.lat, _arrivee!.lng);
 
+  /// Tracé du départ à la destination.
   List<LatLng> _trace = const [];
   List<LatLng> get trace => _trace;
 
+  /// Indique si le tracé est en cours de calcul.
   bool _chargementTrace = false;
   bool get chargementTrace => _chargementTrace;
 
-  /// Numéro du dernier calcul de tracé (un résultat plus ancien est ignoré).
+  /// Numéro du dernier calcul de tracé, pour ignorer un résultat périmé.
   int _calculTrace = 0;
 
   /// Suggestions d'adresses pour [texte].
@@ -61,27 +63,27 @@ class PublierDemandeViewModel extends ChangeNotifier {
   /// Coordonnées de la suggestion choisie.
   Future<Lieu> choisirLieu(SuggestionLieu s) => _lieuRepository.choisir(s);
 
-  /// Lieu de la position actuelle (bouton « Utiliser ma position »).
+  /// Lieu correspondant à la position de l'appareil.
   Future<Lieu> lieuActuel() => _lieuRepository.lieuActuel();
 
-  /// Ouvre les paramètres de l'app (permission de localisation refusée).
+  /// Ouvre les paramètres de l'application.
   Future<void> ouvrirParametres() => _lieuRepository.ouvrirParametres();
 
-  /// Nouveau départ choisi (ou effacé) : met à jour le marqueur et le tracé.
+  /// Remplace le départ et met à jour le tracé.
   void majDepart(Lieu? lieu) {
     _depart = lieu;
     _recalculerTrace();
     notifyListeners();
   }
 
-  /// Nouvelle destination choisie (ou effacée) : met à jour le tracé.
+  /// Remplace la destination et met à jour le tracé.
   void majArrivee(Lieu? lieu) {
     _arrivee = lieu;
     _recalculerTrace();
     notifyListeners();
   }
 
-  /// Calcule le tracé départ → arrivée quand les deux sont connus.
+  /// Calcule le tracé quand le départ et la destination sont connus.
   Future<void> _recalculerTrace() async {
     if (_depart == null || _arrivee == null) {
       _trace = const [];
@@ -107,11 +109,11 @@ class PublierDemandeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Convertit les points du service en latitude et longitude pour la carte.
+  /// Convertit les points du service en [LatLng] pour la carte.
   List<LatLng> _versLatLng(List<({double lat, double lng})> pts) =>
       [for (final p in pts) LatLng(p.lat, p.lng)];
 
-  /// Publie une demande. Retourne `true` si la publication a réussi.
+  /// Publie une demande et indique si la publication a réussi.
   Future<bool> publier({
     required Lieu depart,
     required Lieu arrivee,
@@ -119,7 +121,6 @@ class PublierDemandeViewModel extends ChangeNotifier {
     required DateTime heureSouhaitee,
     required int nbPersonnes,
   }) async {
-    // Une demande dans le passé n'aurait aucun sens.
     if (!heureSouhaitee.isAfter(DateTime.now())) {
       _erreur = 'L’heure souhaitée doit être dans le futur.';
       notifyListeners();
@@ -131,7 +132,7 @@ class PublierDemandeViewModel extends ChangeNotifier {
     try {
       final maintenant = DateTime.now();
       final demande = Demande(
-        id: '', // Firebase génère la vraie clé avec push().
+        id: '', // La clé est créée par Firebase.
         depart: depart,
         arrivee: arrivee,
         typeHeure: typeHeure,

@@ -7,10 +7,9 @@ import '../../domain/models/trajet.dart';
 import '../../domain/services/plan_nettoyage.dart';
 import '../services/firebase_service.dart';
 
-/// Nettoyage des données par l'application.
+/// Nettoyage périodique des données expirées.
 ///
-/// L'app nettoie à son lancement puis toutes les 5 min ;
-/// TODO: une tâche serveur planifiée viendra plus tard.
+/// TODO: remplacer par une tâche planifiée côté serveur.
 class NettoyageRepository {
   NettoyageRepository({required this._firebaseService});
 
@@ -19,6 +18,7 @@ class NettoyageRepository {
   /// Intervalle entre deux nettoyages pendant que l'app est ouverte.
   static const intervalle = Duration(minutes: 5);
 
+  /// Minuterie active, ou null avant [demarrer].
   Timer? _minuterie;
 
   /// Lance un nettoyage tout de suite, puis toutes les [intervalle].
@@ -28,7 +28,7 @@ class NettoyageRepository {
     _minuterie = Timer.periodic(intervalle, (_) => nettoyerSansErreur());
   }
 
-  /// Journalisation des erreurs de nttoyage sans bloquer l'application.
+  /// Lance [nettoyer] et journalise une erreur au lieu de la propager.
   Future<void> nettoyerSansErreur() async {
     try {
       final n = await nettoyer();
@@ -38,15 +38,13 @@ class NettoyageRepository {
     }
   }
 
-  /// Efface les demandes expirées et archive les trajets terminés depuis
-  /// plus de 15 min (copie dans journal, puis suppression du trajet, de sa
-  /// position, de ses liens de suivi et de ses demandes).
+  /// Applique le [PlanNettoyage] du moment et retourne le nombre d'éléments
+  /// traités.
   Future<int> nettoyer({DateTime? maintenant}) async {
     final now = maintenant ?? DateTime.now();
     final brutsDemandes = await _firebaseService.lireUneFois('demandes');
     final brutsTrajets = await _firebaseService.lireUneFois('trajets');
 
-    // Une donnée mal formée est ignorée.
     final demandes = <Demande>[];
     for (final e in brutsDemandes.entries) {
       try {

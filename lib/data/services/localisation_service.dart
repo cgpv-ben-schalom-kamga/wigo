@@ -5,13 +5,12 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../domain/models/erreur_localisation.dart';
 
-/// Accès à la position de l'appareil (permission comprise).
+/// Accès à la position de l'appareil, permission comprise.
 /// Source : https://pub.dev/packages/geolocator
 class LocalisationService {
-  /// Lit la position une seule fois.
+  /// Position actuelle de l'appareil, lue une seule fois.
   ///
-  /// Demande la permission au moment de l'appel.
-  /// Lance une [ErreurLocalisation] si la lecture n'est pas possible.
+  /// Lève une [ErreurLocalisation] si la lecture est impossible.
   Future<({double lat, double lng})> positionActuelle() async {
     await _verifierPermission();
     try {
@@ -23,8 +22,7 @@ class LocalisationService {
       );
       return (lat: position.latitude, lng: position.longitude);
     } on TimeoutException {
-      // Pas de position GPS à temps (intérieur, capteur froid) : on prend la
-      // dernière position connue si elle existe.
+      // Sans réponse GPS à temps, on se rabat sur la dernière position connue.
       final derniere = await Geolocator.getLastKnownPosition();
       if (derniere != null) {
         return (lat: derniere.latitude, lng: derniere.longitude);
@@ -33,9 +31,9 @@ class LocalisationService {
     }
   }
 
-  /// Vérifie que la localisation est active et autorisée (demande la
-  /// permission si besoin).
-  /// Lance une [ErreurLocalisation] sinon.
+  /// Vérifie que la localisation est active et autorisée.
+  ///
+  /// Demande la permission si besoin ; lève une [ErreurLocalisation] sinon.
   Future<void> _verifierPermission() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw const ErreurLocalisation(CauseLocalisation.serviceDesactive);
@@ -54,7 +52,7 @@ class LocalisationService {
     }
   }
 
-  /// Positions successives pendant un trajet en cours relevé à chaque 15 m parcourue.
+  /// Positions de l'appareil pendant un trajet, une tous les 15 m.
   Stream<({double lat, double lng})> fluxPositions() async* {
     await _verifierPermission();
     yield* Geolocator.getPositionStream(
@@ -62,9 +60,10 @@ class LocalisationService {
     ).map((p) => (lat: p.latitude, lng: p.longitude));
   }
 
-  /// Réglages du suivi qui le gardent actif quand une autre app (Google Maps)
-  /// passe au premier plan : notification de service sur Android, mises à
-  /// jour en arrière-plan sur iOS.
+  /// Réglages qui gardent le suivi actif quand Google Maps est au premier plan.
+  ///
+  /// Android utilise une notification de service ; iOS, les mises à jour en
+  /// arrière-plan.
   /// Source : https://pub.dev/packages/geolocator
   LocationSettings _reglagesSuivi() {
     switch (defaultTargetPlatform) {
@@ -94,10 +93,10 @@ class LocalisationService {
     }
   }
 
-  /// Distance en mètres entre deux points.
+  /// Distance en mètres entre deux points, à vol d'oiseau.
   double distanceM(double lat1, double lng1, double lat2, double lng2) =>
       Geolocator.distanceBetween(lat1, lng1, lat2, lng2);
 
-  /// Ouvre les paramètres de l'application
+  /// Ouvre les paramètres de l'application sur l'appareil.
   Future<bool> ouvrirParametres() => Geolocator.openAppSettings();
 }

@@ -8,9 +8,7 @@ import '../../../domain/models/trajet.dart';
 import '../../core/themes/app_theme.dart';
 import '../view_models/liste_trajets_view_model.dart';
 
-/// Onglet Trajets (maquette) : liste des trajets publiés, mise à jour en
-/// temps réel. Toucher un trajet ouvre ses passagers compatibles ; le menu ⋮
-/// permet de modifier ou supprimer ses propres trajets pas encore démarrés.
+/// Onglet Trajets, avec la liste des trajets publiés.
 class ListeTrajetsScreen extends StatefulWidget {
   const ListeTrajetsScreen({super.key});
 
@@ -21,7 +19,6 @@ class ListeTrajetsScreen extends StatefulWidget {
 class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
   late final ListeTrajetsViewModel _viewModel;
 
-  /// Crée le view model avec le repository injecté.
   @override
   void initState() {
     super.initState();
@@ -31,14 +28,13 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     );
   }
 
-  /// Libère le view model, ce qui annule l'écoute de Firebase.
   @override
   void dispose() {
     _viewModel.dispose();
     super.dispose();
   }
 
-  /// Date lisible : « Aujourd'hui · 08:30 », « Demain · … » ou « 5/11/2026 · … ».
+  /// Date et heure de [d], avec « Aujourd'hui » ou « Demain » si possible.
   String _quand(DateTime d) {
     final now = DateTime.now();
     final h = d.hour.toString().padLeft(2, '0');
@@ -79,7 +75,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     );
   }
 
-  /// En-tête marine avec le nombre de trajets publiés.
+  /// En-tête avec le nombre de trajets publiés.
   Widget _entete(BuildContext context) {
     final haut = MediaQuery.of(context).padding.top;
     final n = _viewModel.trajets.length;
@@ -117,7 +113,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     );
   }
 
-  /// Liste des trajets, ou message de chargement, d'erreur ou de liste vide.
+  /// Liste des trajets, ou un message si elle n'est pas disponible.
   Widget _contenu() {
     if (_viewModel.chargement) {
       return const Center(child: CircularProgressIndicator());
@@ -136,7 +132,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     );
   }
 
-  /// Carte d'un trajet : départ → arrivée, date, passagers acceptés, places.
+  /// Carte du trajet [t].
   Widget _carteTrajet(Trajet t) {
     final acceptes = t.passagersAcceptes.length;
     return Material(
@@ -244,7 +240,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     );
   }
 
-  /// Menu ⋮ d'un de ses trajets : Modifier ou Supprimer.
+  /// Menu pour modifier ou supprimer [t].
   Widget _menuTrajet(Trajet t) => PopupMenuButton<String>(
     tooltip: 'Gérer le trajet',
     icon: const Icon(Icons.more_vert, color: Color(0xFF64748B)),
@@ -262,8 +258,9 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     ],
   );
 
-  /// Demande confirmation, puis supprime le trajet.
-  /// Cahier : les opérations critiques demandent toujours une confirmation.
+  /// Supprime [t] après confirmation.
+  ///
+  /// Cahier d'analyse : une opération critique demande une confirmation.
   Future<void> _confirmerSuppression(Trajet t) async {
     final n = t.passagersAcceptes.length;
     final ok = await showDialog<bool>(
@@ -301,7 +298,7 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
     );
   }
 
-  /// Frise verticale : anneau vert (départ), pointillés, goutte marine (arrivée).
+  /// Frise verticale entre le départ et l'arrivée.
   Widget _frise() => Padding(
     padding: const EdgeInsets.only(top: 5),
     child: Column(

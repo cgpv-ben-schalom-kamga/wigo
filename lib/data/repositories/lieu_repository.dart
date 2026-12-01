@@ -19,21 +19,22 @@ class LieuRepository {
   final LocalisationService _localisationService;
   final GeocodageService _geocodageService;
 
-  // TODO: PROVISOIRE : ces valeurs viendront plus tard de `parametres/zoneService`.
+  // TODO: lire la zone de service dans `parametres/zoneService`.
   static const _centreLat = 46.06;
   static const _centreLng = -71.96;
   static const _rayonM = 15000.0;
 
-  /// Un jeton regroupe la saisie + le choix d'une adresse.
+  /// Jeton de session qui regroupe la saisie et le choix d'une adresse.
   /// Source : https://developers.google.com/maps/documentation/places/web-service/session-tokens
   String _jeton = _nouveauJeton();
 
+  /// Nouveau jeton de session aléatoire de 32 caractères hexadécimaux.
   static String _nouveauJeton() {
     final r = Random.secure();
     return List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
   }
 
-  /// Suggestions d'adresses, autour de Victoriaville.
+  /// Suggestions d'adresses pour [texte] dans la zone de service.
   Future<List<SuggestionLieu>> rechercher(String texte) =>
       _placesService.autocompleter(
         texte: texte,
@@ -43,7 +44,7 @@ class LieuRepository {
         rayonM: _rayonM,
       );
 
-  /// Transforme une suggestion choisie en Lieu, puis ferme la session.
+  /// Lieu de [suggestion], avec ses coordonnées ; ferme la session.
   Future<Lieu> choisir(SuggestionLieu suggestion) async {
     final c = await _placesService.coordonnees(
       placeId: suggestion.placeId,
@@ -75,8 +76,7 @@ class LieuRepository {
         lng: position.lng,
       );
     } catch (_) {
-      // Le géocodage inverse a échoué : on garde les coordonnées avec un
-      // libellé de repli que l'utilisateur peut corriger.
+      // Sans adresse, on garde les coordonnées avec un libellé de repli.
       libelle =
           'Ma position (${position.lat.toStringAsFixed(5)}, ${position.lng.toStringAsFixed(5)})';
     }

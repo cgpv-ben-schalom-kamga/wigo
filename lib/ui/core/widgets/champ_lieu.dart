@@ -4,8 +4,9 @@ import '../../../domain/models/erreur_localisation.dart';
 import '../../../domain/models/lieu.dart';
 import '../../../domain/models/suggestion_lieu.dart';
 
-/// Champ de saisie d'adresse avec suggestions Google.
-/// Le formulaire n'est valide que si une adresse a été choisie.
+/// Champ d'adresse avec suggestions Google.
+///
+/// Le champ n'est valide que si une suggestion a été choisie.
 /// Source : https://api.flutter.dev/flutter/widgets/RawAutocomplete-class.html
 class ChampLieu extends StatefulWidget {
   const ChampLieu({
@@ -24,19 +25,20 @@ class ChampLieu extends StatefulWidget {
   final Future<List<SuggestionLieu>> Function(String texte) rechercher;
   final Future<Lieu> Function(SuggestionLieu suggestion) resoudre;
 
-  /// Reçoit le lieu choisi, ou null si l'utilisateur modifie le texte après.
+  /// Appelé avec le lieu choisi, ou null quand le texte est modifié ensuite.
   final ValueChanged<Lieu?> onChanged;
 
-  /// Si fourni, un bouton « Utiliser ma position » apparaît dans le champ.
+  /// Lieu de l'appareil ; s'il est fourni, le champ affiche un bouton de
+  /// position.
   final Future<Lieu> Function()? lieuActuel;
 
-  /// Appelé quand la permission est refusée pour de bon (bouton « Paramètres »).
+  /// Ouvre les paramètres quand la permission est refusée définitivement.
   final Future<void> Function()? ouvrirParametres;
 
-  /// Adresse déjà choisie à afficher au départ (modification d'un trajet).
+  /// Adresse affichée au départ, par exemple lors d'une modification.
   final Lieu? lieuInitial;
 
-  /// Faux pour verrouiller le champ (adresse non modifiable).
+  /// Indique si l'adresse peut être modifiée.
   final bool actif;
 
   @override
@@ -44,21 +46,24 @@ class ChampLieu extends StatefulWidget {
 }
 
 class _ChampLieuState extends State<ChampLieu> {
+  /// Lieu choisi, ou null tant qu'aucune suggestion n'est retenue.
   Lieu? _lieu;
+
+  /// Indique si une adresse est en cours de chargement.
   bool _chargement = false;
+
+  /// Numéro de la dernière recherche, pour ignorer les réponses périmées.
   int _requete = 0;
 
-  /// Texte de la dernière adresse choisie (pas de recherche tant qu'il ne
-  /// change pas).
+  /// Texte de la dernière adresse choisie, qui ne relance pas de recherche.
   String? _texteChoisi;
 
-  /// Vrai seulement pendant que l'utilisateur tape.
+  /// Indique si l'utilisateur est en train de taper.
   bool _saisieActive = false;
 
-  /// Vrai quand une recherche n'a rien trouvé (message sous le champ).
+  /// Indique si la dernière recherche n'a rien trouvé.
   bool _aucunResultat = false;
 
-  /// Contrôleur du texte et focus du champ.
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
@@ -66,7 +71,6 @@ class _ChampLieuState extends State<ChampLieu> {
   void initState() {
     super.initState();
     _focusNode.addListener(_gererFocus);
-    // Adresse déjà choisie : le champ démarre rempli et valide.
     final initial = widget.lieuInitial;
     if (initial != null) {
       _lieu = initial;
@@ -83,20 +87,22 @@ class _ChampLieuState extends State<ChampLieu> {
     super.dispose();
   }
 
-  /// Quitte le mode saisie quand le champ perd le focus, pour que les
-  /// suggestions ne se rouvrent pas seules (ex. après le sélecteur de date).
+  /// Quitte le mode saisie quand le champ perd le focus.
+  ///
+  /// Sinon les suggestions se rouvrent seules, par exemple après le sélecteur
+  /// de date.
   void _gererFocus() {
     if (!_focusNode.hasFocus) _saisieActive = false;
   }
 
-  /// Met à jour l'indicateur « aucun résultat ».
+  /// Met à jour [_aucunResultat] si sa valeur change.
   void _majAucunResultat(bool valeur) {
     if (_aucunResultat != valeur && mounted) {
       setState(() => _aucunResultat = valeur);
     }
   }
 
-  /// Attend 400 ms après la dernière frappe avant d'interroger Google.
+  /// Suggestions pour [valeur], demandées 400 ms après la dernière frappe.
   Future<Iterable<SuggestionLieu>> _options(TextEditingValue valeur) async {
     if (!_saisieActive) {
       _majAucunResultat(false);
@@ -109,10 +115,11 @@ class _ChampLieuState extends State<ChampLieu> {
     }
     final id = ++_requete;
     await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (id != _requete) return const []; // une frappe plus récente a pris le relais
+    // Une frappe plus récente a lancé sa propre recherche.
+    if (id != _requete) return const [];
     try {
       final resultats = await widget.rechercher(texte);
-      if (id != _requete) return const []; // idem après l'appel réseau
+      if (id != _requete) return const [];
       _majAucunResultat(resultats.isEmpty);
       return resultats;
     } catch (e) {
@@ -122,7 +129,7 @@ class _ChampLieuState extends State<ChampLieu> {
     }
   }
 
-  /// L'utilisateur choisit une suggestion : on récupère ses coordonnées.
+  /// Retient [suggestion] et récupère ses coordonnées.
   Future<void> _choisir(SuggestionLieu suggestion) async {
     _saisieActive = false;
     _texteChoisi = suggestion.libelle;
@@ -172,8 +179,7 @@ class _ChampLieuState extends State<ChampLieu> {
     }
   }
 
-  /// Affiche un message selon la cause ; propose d'ouvrir les paramètres si
-  /// la permission est bloquée.
+  /// Affiche un message adapté à [cause].
   void _afficherErreur(CauseLocalisation cause) {
     final message = switch (cause) {
       CauseLocalisation.serviceDesactive =>
@@ -202,7 +208,7 @@ class _ChampLieuState extends State<ChampLieu> {
     );
   }
 
-  /// Si le texte change après un choix, le lieu n'est plus valide.
+  /// Invalide le lieu choisi quand le texte change.
   void _saisieModifiee(String texte) {
     _saisieActive = true;
     if (texte != _texteChoisi) _texteChoisi = null;
@@ -257,7 +263,6 @@ class _ChampLieuState extends State<ChampLieu> {
           );
         },
         optionsViewBuilder: (context, onSelected, options) {
-          // Hors saisie, pas de liste (évite qu'elle réapparaisse seule).
           if (!_saisieActive) return const SizedBox.shrink();
           return Align(
             alignment: Alignment.topLeft,

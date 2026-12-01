@@ -1,4 +1,6 @@
-/// Une proposition de Google pendant la saisie (pas encore de coordonnées).
+/// Adresse proposée par Google pendant la saisie, sans coordonnées.
+///
+/// Source : https://developers.google.com/maps/documentation/places/web-service/place-autocomplete
 class SuggestionLieu {
   final String placeId;
   final String libelle;

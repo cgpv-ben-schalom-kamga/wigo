@@ -4,7 +4,9 @@ import 'package:http/http.dart' as http;
 
 import '../../domain/models/suggestion_lieu.dart';
 
-/// Appels bruts à l'API Google Places.
+/// Appels à l'API Google Places (New) pour la saisie d'adresses.
+///
+/// Source : https://developers.google.com/maps/documentation/places/web-service/place-autocomplete
 class PlacesService {
   PlacesService({http.Client? client}) : _client = client ?? http.Client();
 
@@ -12,6 +14,9 @@ class PlacesService {
 
   static const _cle = String.fromEnvironment('PLACES_API_KEY');
 
+  /// En-têtes de requête ; [masque] limite les champs renvoyés par Google.
+  ///
+  /// Source : https://developers.google.com/maps/documentation/places/web-service/choose-fields
   Map<String, String> _entetes([String? masque]) {
     if (_cle.isEmpty) {
       throw StateError('PLACES_API_KEY manquante (voir --dart-define).');
@@ -23,7 +28,7 @@ class PlacesService {
     };
   }
 
-  /// Suggestions d'adresses.
+  /// Suggestions d'adresses pour le texte saisi, autour d'un point.
   Future<List<SuggestionLieu>> autocompleter({
     required String texte,
     required String jeton,
@@ -60,7 +65,7 @@ class PlacesService {
         .toList();
   }
 
-  /// Coordonnées (lat, lng) du lieu choisi.
+  /// Coordonnées du lieu choisi dans les suggestions.
   Future<({double lat, double lng})> coordonnees({
     required String placeId,
     required String jeton,

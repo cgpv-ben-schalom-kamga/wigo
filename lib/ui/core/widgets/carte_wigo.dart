@@ -4,8 +4,8 @@ import 'package:latlong2/latlong.dart';
 
 import '../themes/app_theme.dart';
 
-/// Carte commune à tous les écrans : fond Mapbox, tracés et marqueurs.
-/// Le [MapController] permet à l'écran de déplacer la caméra.
+/// Carte Mapbox commune aux écrans, avec tracés et marqueurs.
+///
 /// Sources : https://docs.fleaflet.dev/
 ///           https://docs.mapbox.com/api/maps/static-tiles/
 class CarteWigo extends StatelessWidget {
@@ -53,7 +53,7 @@ class CarteWigo extends StatelessWidget {
 
 /// Marqueurs de départ et d'arrivée, au style de la maquette.
 abstract final class MarqueursWigo {
-  /// Point de départ : pastille verte cerclée de blanc.
+  /// Marqueur du point de départ.
   static Marker depart(LatLng point) => Marker(
     point: point,
     width: 30,
@@ -70,7 +70,7 @@ abstract final class MarqueursWigo {
     ),
   );
 
-  /// Destination : goutte bleu marine.
+  /// Marqueur de la destination.
   static Marker arrivee(LatLng point) => Marker(
     point: point,
     width: 40,
