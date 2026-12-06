@@ -7,7 +7,9 @@ import '../../../domain/models/demande.dart';
 import '../../../domain/models/lieu.dart';
 import '../../../domain/models/suggestion_lieu.dart';
 import '../../../data/repositories/lieu_repository.dart';
+import '../../../data/services/identite_service.dart';
 import '../../../domain/services/calcul_itineraire.dart';
+import '../../../domain/services/regle_demande.dart';
 
 /// État de l'écran de publication d'une demande et de sa carte.
 class PublierDemandeViewModel extends ChangeNotifier {
@@ -15,11 +17,13 @@ class PublierDemandeViewModel extends ChangeNotifier {
     required this._demandeRepository,
     required this._lieuRepository,
     required this._itineraire,
+    required this._identite,
   });
 
   final DemandeRepository _demandeRepository;
   final LieuRepository _lieuRepository;
   final CalculItineraire _itineraire;
+  final IdentiteService _identite;
 
   // TODO: lire ces valeurs dans `parametres/demande`.
   static const maxPersonnes = 4;
@@ -114,6 +118,9 @@ class PublierDemandeViewModel extends ChangeNotifier {
       [for (final p in pts) LatLng(p.lat, p.lng)];
 
   /// Publie une demande et indique si la publication a réussi.
+  ///
+  /// Refusée si cet appareil a déjà la même demande active
+  /// ([RegleDemande.doublon]).
   Future<bool> publier({
     required Lieu depart,
     required Lieu arrivee,
@@ -130,6 +137,7 @@ class PublierDemandeViewModel extends ChangeNotifier {
     _erreur = null;
     notifyListeners();
     try {
+      final moi = await _identite.idAppareil();
       final maintenant = DateTime.now();
       final demande = Demande(
         id: '', // La clé est créée par Firebase.
@@ -143,7 +151,20 @@ class PublierDemandeViewModel extends ChangeNotifier {
         expireLe: heureSouhaitee.add(
           const Duration(minutes: _expirationApresMin),
         ),
+        appareilId: moi,
       );
+      final toutes = await _demandeRepository
+          .demandes()
+          .first
+          .timeout(const Duration(seconds: 10));
+      final doublon = RegleDemande.doublon(
+        [for (final d in toutes) if (d.appareilId == moi) d],
+        demande,
+      );
+      if (doublon != null) {
+        _erreur = 'Tu as déjà publié cette demande.';
+        return false;
+      }
       await _demandeRepository
           .publierDemande(demande)
           .timeout(const Duration(seconds: 10));

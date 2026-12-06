@@ -6,12 +6,14 @@ import 'package:latlong2/latlong.dart';
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/suivi_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
+import '../../../data/services/identite_service.dart';
 import '../../../data/services/localisation_service.dart';
 import '../../../domain/models/demande.dart';
 import '../../../domain/models/lieu.dart';
 import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 import '../../../domain/services/regle_confirmation.dart';
+import '../../../domain/services/regle_demande.dart';
 import '../../../domain/services/regle_suivi.dart';
 
 /// État de la carte du passager pour la demande choisie.
@@ -25,7 +27,14 @@ class CartePassagerViewModel extends ChangeNotifier {
     required this._itineraire,
     required this._suiviRepository,
     required this._localisation,
-  }) : _trajetRepository = trajetRepository {
+    required IdentiteService identite,
+  }) : _trajetRepository = trajetRepository,
+       _demandeRepository = demandeRepository {
+    identite.idAppareil().then((id) {
+      if (_ferme) return;
+      _monId = id;
+      notifyListeners();
+    });
     _abonnementDemandes = demandeRepository.demandes().listen(
       _surDemandes,
       onError: _surErreur,
@@ -40,6 +49,11 @@ class CartePassagerViewModel extends ChangeNotifier {
   final SuiviRepository _suiviRepository;
   final TrajetRepository _trajetRepository;
   final LocalisationService _localisation;
+  final DemandeRepository _demandeRepository;
+
+  /// Identifiant de l'appareil, ou null tant qu'il n'est pas lu.
+  String? _monId;
+
   late final StreamSubscription<List<Demande>> _abonnementDemandes;
   late final StreamSubscription<List<Trajet>> _abonnementTrajets;
 
@@ -134,11 +148,12 @@ class CartePassagerViewModel extends ChangeNotifier {
     _chargementDemandes = false;
     final id = _demandeChoisie?.id;
     if (id != null) {
-      for (final d in _demandes) {
-        if (d.id == id) {
-          _demandeChoisie = d;
-          break;
-        }
+      final trouvee = _demandes.where((d) => d.id == id);
+      if (trouvee.isEmpty) {
+        // La demande choisie a été supprimée ou nettoyée.
+        _oublierDemande();
+      } else {
+        _demandeChoisie = trouvee.first;
       }
     }
     notifyListeners();
@@ -175,6 +190,49 @@ class CartePassagerViewModel extends ChangeNotifier {
       }
     }
     return null;
+  }
+
+  /// Retire la demande choisie et tout ce qui en dépend.
+  void _oublierDemande() {
+    ++_calcul;
+    _demandeChoisie = null;
+    _traceMoi = const [];
+    _lienSuivi = null;
+    _chauffeur = null;
+    _arriveeChauffeur = null;
+    _phase = PhaseSuivi.attente;
+    _ecouterPosition(null);
+  }
+
+  /// Indique si la demande choisie a été publiée depuis cet appareil et peut
+  /// être supprimée.
+  bool get peutSupprimer {
+    final d = _demandeChoisie;
+    return d != null &&
+        _monId != null &&
+        d.appareilId == _monId &&
+        RegleDemande.supprimable(d);
+  }
+
+  /// Supprime la demande choisie et retourne un message d'erreur, ou null.
+  Future<String?> supprimerDemande() async {
+    final d = _demandeChoisie;
+    if (d == null || !peutSupprimer) {
+      return 'Cette demande ne peut pas être supprimée.';
+    }
+    try {
+      await _demandeRepository
+          .supprimerDemande(d.id)
+          .timeout(const Duration(seconds: 10));
+      if (!_ferme) {
+        _oublierDemande();
+        notifyListeners();
+      }
+      return null;
+    } catch (e) {
+      debugPrint('Suppression demande : $e');
+      return 'Impossible de supprimer la demande. Réessaie.';
+    }
   }
 
   /// Affiche [demande] et son éventuel chauffeur.

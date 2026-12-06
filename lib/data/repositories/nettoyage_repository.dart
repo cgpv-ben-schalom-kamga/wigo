@@ -16,7 +16,10 @@ class NettoyageRepository {
   final FirebaseDbService _firebaseService;
 
   /// Intervalle entre deux nettoyages pendant que l'app est ouverte.
-  static const intervalle = Duration(minutes: 5);
+  ///
+  /// Décision du prototype : 1 min, pour qu'un trajet terminé disparaisse
+  /// vite.
+  static const intervalle = Duration(minutes: 1);
 
   /// Minuterie active, ou null avant [demarrer].
   Timer? _minuterie;

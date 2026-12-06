@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/suivi_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
+import '../../../data/services/identite_service.dart';
 import '../../../data/services/localisation_service.dart';
 import '../../../domain/models/demande.dart';
 import '../../../domain/models/trajet.dart';
@@ -40,6 +41,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
       itineraire: context.read<CalculItineraire>(),
       suiviRepository: context.read<SuiviRepository>(),
       localisation: context.read<LocalisationService>(),
+      identite: context.read<IdentiteService>(),
     );
     _vm.addListener(_recadrer);
   }
@@ -136,32 +138,77 @@ class _CartePassagerViewState extends State<CartePassagerView> {
         elevation: 4,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: valeur,
-              hint: const Text('Choisis une de tes demandes'),
-              items: [
-                for (final d in _vm.demandes)
-                  DropdownMenuItem(
-                    value: d.id,
-                    child: Text(
-                      '${d.depart.libelle} → ${d.arrivee.libelle}',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-              ],
-              onChanged: (id) {
-                if (id == null) return;
-                _bulleChauffeur = false;
-                _vm.choisirDemande(_vm.demandes.firstWhere((d) => d.id == id));
-              },
-            ),
+          padding: EdgeInsets.only(left: 12, right: _vm.peutSupprimer ? 0 : 12),
+          child: Row(
+            children: [
+              Expanded(child: _menuDemandes(valeur)),
+              if (_vm.peutSupprimer)
+                IconButton(
+                  tooltip: 'Supprimer la demande',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: _confirmerSuppression,
+                ),
+            ],
           ),
         ),
       ),
+    );
+  }
+
+  /// Menu déroulant des demandes, avec [valeur] sélectionnée.
+  Widget _menuDemandes(String? valeur) {
+    return DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        isExpanded: true,
+        value: valeur,
+        hint: const Text('Choisis une de tes demandes'),
+        items: [
+          for (final d in _vm.demandes)
+            DropdownMenuItem(
+              value: d.id,
+              child: Text(
+                '${d.depart.libelle} → ${d.arrivee.libelle}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+        ],
+        onChanged: (id) {
+          if (id == null) return;
+          _bulleChauffeur = false;
+          _vm.choisirDemande(_vm.demandes.firstWhere((d) => d.id == id));
+        },
+      ),
+    );
+  }
+
+  /// Supprime la demande choisie après confirmation.
+  ///
+  /// Cahier d'analyse : une opération critique demande une confirmation.
+  Future<void> _confirmerSuppression() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Supprimer la demande ?'),
+        content: const Text('Elle ne sera plus proposée aux chauffeurs.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _bulleChauffeur = false;
+    final erreur = await _vm.supprimerDemande();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(erreur ?? 'Demande supprimée.')),
     );
   }
 
@@ -522,7 +569,7 @@ class _CartePassagerViewState extends State<CartePassagerView> {
             const Text(
               'Ce lien montre à un proche ton tronçon (ramassage → dépose) et '
               'la position du chauffeur une fois le trajet démarré. Il expire '
-              '15 minutes après la fin du trajet.',
+              '1 minute après la fin du trajet.',
               style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 12),

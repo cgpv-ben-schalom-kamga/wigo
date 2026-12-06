@@ -4,12 +4,16 @@ import '../models/trajet.dart';
 /// Données à effacer ou archiver lors d'un nettoyage.
 ///
 /// Cahier d'analyse : une demande est effacée après son heure + 5 min ; un
-/// trajet terminé reste lisible 15 min (lien de suivi), puis passe au journal.
+/// trajet terminé reste lisible un court délai (lien de suivi), puis passe au
+/// journal.
 class PlanNettoyage {
   const PlanNettoyage({required this.demandes, required this.trajets});
 
   /// Délai entre la fin d'un trajet et son archivage.
-  static const delaiApresFin = Duration(minutes: 15);
+  ///
+  /// Décision du prototype : 1 min au lieu des 15 min du cahier, pour que la
+  /// démonstration reparte d'une base propre.
+  static const delaiApresFin = Duration(minutes: 1);
 
   /// Identifiants des demandes expirées à supprimer.
   final List<String> demandes;

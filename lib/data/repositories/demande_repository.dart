@@ -24,6 +24,12 @@ class DemandeRepository {
     },
   );
 
+  /// Supprime la demande [id].
+  ///
+  /// Une valeur null efface le chemin dans Firebase.
+  Future<void> supprimerDemande(String id) =>
+      _firebaseService.majMultiple({'demandes/$id': null});
+
   /// Marque la demande [id] comme acceptée par un chauffeur.
   Future<void> marquerJumelee(String id) =>
       _firebaseService.majStatutDemande(id, StatutDemande.jumelee.name);

@@ -12,8 +12,8 @@ import { db } from "../../../lib/firebase";
 // Source : https://nextjs.org/docs/app/guides/lazy-loading
 const Carte = dynamic(() => import("./Carte"), { ssr: false });
 
-/** Le lien reste lisible 15 minutes après la fin du trajet (cahier). */
-const GRACE_MS = 15 * 60 * 1000;
+/** Le lien reste lisible 1 minute après la fin du trajet (prototype ; 15 min au cahier). */
+const GRACE_MS = 1 * 60 * 1000;
 
 /**
  * Cahier : le lien suit seulement le tronçon du passager. Le point du
@@ -61,7 +61,7 @@ function ilYA(iso, maintenant) {
 
 /**
  * État du lien d'après `positions/{trajetId}` :
- * attente (pas encore démarré), enCours, termine (15 min) ou expire.
+ * attente (pas encore démarré), enCours, termine (1 min) ou expire.
  */
 function etatDu(position, maintenant) {
   if (!position || !position.statut || position.statut === "planifie") return "attente";
@@ -80,7 +80,7 @@ export default function PageSuivi() {
   const [position, setPosition] = useState(null);
   const [maintenant, setMaintenant] = useState(() => Date.now());
 
-  // Horloge : met à jour « il y a X s » et l'expiration à 15 min.
+  // Horloge : met à jour « il y a X s » et l'expiration à 1 min.
   useEffect(() => {
     const t = setInterval(() => setMaintenant(Date.now()), 5000);
     return () => clearInterval(t);
@@ -145,7 +145,7 @@ export default function PageSuivi() {
           <span className="badge expire">Lien expiré</span>
           <h1 className="titre" style={{ marginTop: 10 }}>Ce suivi n&apos;est plus disponible</h1>
           <p className="sous">
-            Le trajet s&apos;est terminé à {hhmm(position?.finLe)} ; le lien reste actif 15 minutes
+            Le trajet s&apos;est terminé à {hhmm(position?.finLe)} ; le lien reste actif 1 minute
             après la fin, puis s&apos;éteint.
           </p>
         </section>
@@ -186,7 +186,7 @@ export default function PageSuivi() {
                       ? "Position momentanément indisponible."
                       : "Sa position s'affichera quand le passager sera à bord.")}
               {etat === "termine" &&
-                `Fin du trajet à ${hhmm(position?.finLe)} · ce résumé reste visible 15 minutes.`}
+                `Fin du trajet à ${hhmm(position?.finLe)} · ce résumé reste visible 1 minute.`}
             </p>
           </section>
 

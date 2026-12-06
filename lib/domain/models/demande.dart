@@ -27,6 +27,10 @@ class Demande {
   final StatutDemande statut;
   final DateTime creeLe;
 
+  /// Identifiant de l'appareil qui a publié la demande, ou null pour une
+  /// demande publiée avant cet ajout.
+  final String? appareilId;
+
   /// Heure après laquelle la demande n'est plus proposée.
   ///
   /// Cahier d'analyse : heure souhaitée + 5 minutes.
@@ -42,6 +46,7 @@ class Demande {
     required this.statut,
     required this.creeLe,
     required this.expireLe,
+    this.appareilId,
   });
 
   /// Convertit la demande pour l'écrire dans la base de données.
@@ -56,6 +61,7 @@ class Demande {
     'statut': statut.name,
     'creeLe': creeLe.toIso8601String(),
     'expireLe': expireLe.toIso8601String(),
+    if (appareilId != null) 'appareilId': appareilId,
   };
 
   /// Crée une demande à partir des données lues dans la base.
@@ -71,5 +77,6 @@ class Demande {
     statut: StatutDemande.values.byName(map['statut'] as String),
     creeLe: DateTime.parse(map['creeLe'] as String),
     expireLe: DateTime.parse(map['expireLe'] as String),
+    appareilId: map['appareilId'] as String?,
   );
 }

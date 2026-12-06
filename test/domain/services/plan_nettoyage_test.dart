@@ -93,22 +93,22 @@ void main() {
     expect(plan.demandes, ['ORPHELINE']);
   });
 
-  test('trajet terminé depuis 10 min : gardé (lien encore lisible)', () {
+  test('trajet terminé depuis 30 s : gardé (lien encore lisible)', () {
     final plan = PlanNettoyage.calculer(
       demandes: const [],
       trajets: [
-        trajet('T', statut: StatutTrajet.termine, finLe: maintenant.subtract(const Duration(minutes: 10))),
+        trajet('T', statut: StatutTrajet.termine, finLe: maintenant.subtract(const Duration(seconds: 30))),
       ],
       maintenant: maintenant,
     );
     expect(plan.trajets, isEmpty);
   });
 
-  test('trajet terminé depuis 16 min : archivé', () {
+  test('trajet terminé depuis 2 min : archivé', () {
     final plan = PlanNettoyage.calculer(
       demandes: const [],
       trajets: [
-        trajet('T', statut: StatutTrajet.termine, finLe: maintenant.subtract(const Duration(minutes: 16))),
+        trajet('T', statut: StatutTrajet.termine, finLe: maintenant.subtract(const Duration(minutes: 2))),
         trajet('EN_COURS', statut: StatutTrajet.enCours),
       ],
       maintenant: maintenant,

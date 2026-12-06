@@ -131,6 +131,8 @@ class _ChampLieuState extends State<ChampLieu> {
 
   /// Retient [suggestion] et récupère ses coordonnées.
   Future<void> _choisir(SuggestionLieu suggestion) async {
+    // Ferme le clavier pour que la carte retrouve sa taille et se recadre.
+    _focusNode.unfocus();
     _saisieActive = false;
     _texteChoisi = suggestion.libelle;
     _aucunResultat = false;
