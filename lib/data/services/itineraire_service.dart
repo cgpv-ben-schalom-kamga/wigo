@@ -34,6 +34,41 @@ class ItineraireService implements CalculItineraire {
     return legs.map((l) => ((l as Map)['duration'] as num).round()).toList();
   }
 
+  /// Durées entre tous les points en un seul appel à l'API Matrix.
+  ///
+  /// Mapbox accepte au plus 25 points avec ce profil.
+  /// Source : https://docs.mapbox.com/api/navigation/matrix/
+  @override
+  Future<List<List<int?>>> matriceDurees(List<Lieu> points) async {
+    if (_token.isEmpty) {
+      throw StateError('MAPBOX_TOKEN manquant (voir --dart-define).');
+    }
+    if (points.length < 2 || points.length > 25) {
+      throw ArgumentError('Entre 2 et 25 points sont nécessaires.');
+    }
+    final coordonnees = points.map((p) => '${p.lng},${p.lat}').join(';');
+    final reponse = await _client
+        .get(
+          Uri.https(
+            'api.mapbox.com',
+            '/directions-matrix/v1/$_profil/$coordonnees',
+            {'annotations': 'duration', 'access_token': _token},
+          ),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (reponse.statusCode != 200) {
+      throw Exception('Matrice : ${reponse.statusCode}');
+    }
+    final json = jsonDecode(reponse.body) as Map<String, Object?>;
+    if (json['code'] != 'Ok') {
+      throw Exception('Matrice : ${json['code']}');
+    }
+    return [
+      for (final ligne in json['durations'] as List)
+        [for (final v in ligne as List) v == null ? null : (v as num).round()],
+    ];
+  }
+
   @override
   Future<List<({double lat, double lng})>> traceRoute(List<Lieu> points) async {
     // overview=full et geometries=geojson donnent la route complète, en

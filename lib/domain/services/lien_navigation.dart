@@ -9,15 +9,16 @@ abstract final class LienNavigation {
   /// Nombre maximal d'arrêts intermédiaires accepté par Google Maps.
   static const maxArrets = 9;
 
-  /// Arrêts qui restent au chauffeur de [t], dans l'ordre de Wigo.
+  /// Arrêts qui restent au chauffeur de [t], dans l'ordre de [Trajet.arrets].
   ///
-  /// Un passager en attente ajoute son ramassage et sa dépose ; un passager à
-  /// bord, sa dépose seulement.
+  /// Un ramassage reste tant que le passager attend ; une dépose, tant qu'il
+  /// n'est pas déposé.
   static List<Lieu> arretsRestants(Trajet t) => [
-    for (final p in t.passagersAcceptes) ...[
-      if (p.etat == EtatPassager.enAttente) p.depart,
-      if (p.etat != EtatPassager.depose) p.arrivee,
-    ],
+    for (final a in t.arrets)
+      if (a.ramassage && a.passager.etat == EtatPassager.enAttente)
+        a.passager.depart
+      else if (!a.ramassage && a.passager.etat != EtatPassager.depose)
+        a.passager.arrivee,
   ];
 
   /// Lien de navigation vers l'arrivée de [t] par ses [maxArrets] premiers

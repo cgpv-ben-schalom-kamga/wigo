@@ -117,6 +117,10 @@ class Trajet {
   /// Provisoire, en attendant les comptes ; null pour les anciens trajets.
   final String? chauffeurId;
 
+  /// Ordre des arrêts choisi par `OrdreArrets`, en clés de [cleRamassage] et
+  /// [cleDepose] ; vide pour l'ordre d'acceptation.
+  final List<String> ordreArrets;
+
   const Trajet({
     required this.id,
     required this.depart,
@@ -129,7 +133,14 @@ class Trajet {
     this.finLe,
     this.liensSuivi = const {},
     this.chauffeurId,
+    this.ordreArrets = const [],
   });
+
+  /// Clé de l'arrêt de ramassage du passager [demandeId].
+  static String cleRamassage(String demandeId) => 'r:$demandeId';
+
+  /// Clé de l'arrêt de dépose du passager [demandeId].
+  static String cleDepose(String demandeId) => 'd:$demandeId';
 
   /// Indique si le trajet est en cours.
   bool get enCours => statut == StatutTrajet.enCours;
@@ -137,13 +148,33 @@ class Trajet {
   /// Indique si le trajet est terminé.
   bool get termine => statut == StatutTrajet.termine;
 
-  /// Arrêts de l'itinéraire principal : départ, ramassage et dépose de chaque
-  /// passager dans l'ordre d'acceptation, puis arrivée.
+  /// Arrêts des passagers dans l'ordre à suivre, sans le départ ni
+  /// l'arrivée.
   ///
-  /// L'ordre n'est pas encore optimisé pour raccourcir le trajet.
+  /// Suit [ordreArrets] ; un arrêt qui n'y figure pas encore est ajouté à la
+  /// fin, dans l'ordre d'acceptation.
+  List<({String cle, PassagerAccepte passager, bool ramassage})> get arrets {
+    final parCle = <String, ({String cle, PassagerAccepte passager, bool ramassage})>{
+      for (final p in passagersAcceptes) ...{
+        cleRamassage(p.demandeId):
+            (cle: cleRamassage(p.demandeId), passager: p, ramassage: true),
+        cleDepose(p.demandeId):
+            (cle: cleDepose(p.demandeId), passager: p, ramassage: false),
+      },
+    };
+    final resultat = [
+      for (final cle in ordreArrets)
+        if (parCle.containsKey(cle)) parCle.remove(cle)!,
+    ];
+    // Ce qui reste n'est pas dans l'ordre enregistré : ordre d'acceptation.
+    resultat.addAll(parCle.values);
+    return resultat;
+  }
+
+  /// Points de l'itinéraire principal : départ, [arrets], puis arrivée.
   List<Lieu> get pointsItineraire => [
     depart,
-    for (final p in passagersAcceptes) ...[p.depart, p.arrivee],
+    for (final a in arrets) a.ramassage ? a.passager.depart : a.passager.arrivee,
     arrivee,
   ];
 
@@ -157,6 +188,7 @@ class Trajet {
     StatutTrajet? statut,
     DateTime? debutLe,
     DateTime? finLe,
+    List<String>? ordreArrets,
   }) => Trajet(
     id: id,
     depart: depart ?? this.depart,
@@ -169,6 +201,7 @@ class Trajet {
     finLe: finLe ?? this.finLe,
     liensSuivi: liensSuivi,
     chauffeurId: chauffeurId,
+    ordreArrets: ordreArrets ?? this.ordreArrets,
   );
 
   /// Convertit le trajet pour l'écrire dans la base de données.
@@ -182,6 +215,7 @@ class Trajet {
     'debutLe': debutLe?.toIso8601String(),
     'finLe': finLe?.toIso8601String(),
     if (chauffeurId != null) 'chauffeurId': chauffeurId,
+    'ordreArrets': ordreArrets,
   };
 
   /// Crée un trajet à partir des données lues dans la base.
@@ -202,6 +236,11 @@ class Trajet {
     finLe: map['finLe'] is String ? DateTime.parse(map['finLe'] as String) : null,
     liensSuivi: _lireLiens(map['suivis']),
     chauffeurId: map['chauffeurId'] as String?,
+    ordreArrets: [
+      if (map['ordreArrets'] is List)
+        for (final c in map['ordreArrets'] as List)
+          if (c is String) c,
+    ],
   );
 
 

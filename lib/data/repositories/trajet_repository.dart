@@ -43,10 +43,17 @@ class TrajetRepository {
       });
 
   /// Ajoute [passager] à [trajet] et retire les places qu'il occupe.
-  Future<void> accepterPassager(Trajet trajet, PassagerAccepte passager) {
+  ///
+  /// [ordreArrets] remplace l'ordre des arrêts s'il est fourni.
+  Future<void> accepterPassager(
+    Trajet trajet,
+    PassagerAccepte passager, {
+    List<String>? ordreArrets,
+  }) {
     final maj = trajet.copyWith(
       placesDisponibles: trajet.placesDisponibles - passager.nbPersonnes,
       passagersAcceptes: [...trajet.passagersAcceptes, passager],
+      ordreArrets: ordreArrets,
     );
     return _firebaseService.majTrajet(trajet.id, maj.toMap());
   }

@@ -312,11 +312,12 @@ class CartePassagerViewModel extends ChangeNotifier {
 
   /// Arrêts du chauffeur depuis son départ jusqu'au ramassage de [d].
   List<Lieu> _pointsJusquAuRamassage(Trajet t, Demande d) {
-    final i = t.passagersAcceptes.indexWhere((p) => p.demandeId == d.id);
+    final cle = Trajet.cleRamassage(d.id);
+    final i = t.arrets.indexWhere((a) => a.cle == cle);
     if (i < 0) return [t.depart, d.depart];
-    // pointsItineraire : départ, puis (ramassage, dépose) par passager, puis
-    // arrivée. Le ramassage du passager i est donc à l'indice 1 + 2i.
-    return t.pointsItineraire.sublist(0, 2 + 2 * i);
+    // pointsItineraire commence par le départ : l'arrêt i y est à l'indice
+    // i + 1.
+    return t.pointsItineraire.sublist(0, i + 2);
   }
 
   /// Met à jour les mesures et la phase après une position du chauffeur.
@@ -366,11 +367,16 @@ class CartePassagerViewModel extends ChangeNotifier {
 
   /// Arrêts qui restent au chauffeur avant le ramassage de [d].
   List<Lieu> _arretsRestants(Trajet t, Demande d) {
+    final cle = Trajet.cleRamassage(d.id);
     final arrets = <Lieu>[];
-    for (final p in t.passagersAcceptes) {
-      if (p.demandeId == d.id) break;
-      if (p.etat == EtatPassager.enAttente) arrets.add(p.depart);
-      if (p.etat != EtatPassager.depose) arrets.add(p.arrivee);
+    for (final a in t.arrets) {
+      if (a.cle == cle) break;
+      final p = a.passager;
+      if (a.ramassage && p.etat == EtatPassager.enAttente) {
+        arrets.add(p.depart);
+      } else if (!a.ramassage && p.etat != EtatPassager.depose) {
+        arrets.add(p.arrivee);
+      }
     }
     return arrets;
   }

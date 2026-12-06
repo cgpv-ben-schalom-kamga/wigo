@@ -7,7 +7,9 @@ import '../../../data/repositories/trajet_repository.dart';
 import '../../../domain/models/correspondance.dart';
 import '../../../domain/models/demande.dart';
 import '../../../domain/models/trajet.dart';
+import '../../../domain/services/calcul_itineraire.dart';
 import '../../../domain/services/matching_service.dart';
+import '../../../domain/services/ordre_arrets.dart';
 
 /// État de la liste des demandes compatibles avec un trajet.
 class CorrespondancesViewModel extends ChangeNotifier {
@@ -16,6 +18,7 @@ class CorrespondancesViewModel extends ChangeNotifier {
     required DemandeRepository demandeRepository,
     required this._trajetRepository,
     required this._matchingService,
+    required this._itineraire,
   }) : _demandeRepository = demandeRepository {
     _abonnement = demandeRepository.demandes().listen(
       _surDemandes,
@@ -27,6 +30,7 @@ class CorrespondancesViewModel extends ChangeNotifier {
   final DemandeRepository _demandeRepository;
   final TrajetRepository _trajetRepository;
   final MatchingService _matchingService;
+  final CalculItineraire _itineraire;
 
   /// Abonnement aux demandes.
   late final StreamSubscription<List<Demande>> _abonnement;
@@ -98,12 +102,18 @@ class CorrespondancesViewModel extends ChangeNotifier {
     _erreur = null;
     notifyListeners();
     try {
-      await _trajetRepository.accepterPassager(_trajet, passager);
-      await _demandeRepository.marquerJumelee(passager.demandeId);
-      _trajet = _trajet.copyWith(
+      final avec = _trajet.copyWith(
         placesDisponibles: _trajet.placesDisponibles - passager.nbPersonnes,
         passagersAcceptes: [..._trajet.passagersAcceptes, passager],
       );
+      final ordre = await OrdreArrets(_itineraire).calculer(avec);
+      await _trajetRepository.accepterPassager(
+        _trajet,
+        passager,
+        ordreArrets: ordre,
+      );
+      await _demandeRepository.marquerJumelee(passager.demandeId);
+      _trajet = avec.copyWith(ordreArrets: ordre);
       _enTraitement = false;
       await _surDemandes(_demandes);
     } catch (e) {

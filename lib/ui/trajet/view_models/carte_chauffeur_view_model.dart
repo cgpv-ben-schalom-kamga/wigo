@@ -13,6 +13,7 @@ import '../../../domain/models/trajet.dart';
 import '../../../domain/services/calcul_itineraire.dart';
 import '../../../domain/services/lien_navigation.dart';
 import '../../../domain/services/matching_service.dart';
+import '../../../domain/services/ordre_arrets.dart';
 import '../../../domain/services/regle_confirmation.dart';
 
 /// Passager compatible, avec le tracé de l'itinéraire s'il est ajouté.
@@ -219,12 +220,18 @@ class CarteChauffeurViewModel extends ChangeNotifier {
     _erreur = null;
     notifyListeners();
     try {
-      await _trajetRepository.accepterPassager(trajet, passager);
-      await _demandeRepository.marquerJumelee(passager.demandeId);
-      final maj = trajet.copyWith(
+      final avec = trajet.copyWith(
         placesDisponibles: trajet.placesDisponibles - passager.nbPersonnes,
         passagersAcceptes: [...trajet.passagersAcceptes, passager],
       );
+      final ordre = await OrdreArrets(_itineraire).calculer(avec);
+      await _trajetRepository.accepterPassager(
+        trajet,
+        passager,
+        ordreArrets: ordre,
+      );
+      await _demandeRepository.marquerJumelee(passager.demandeId);
+      final maj = avec.copyWith(ordreArrets: ordre);
       _enTraitement = false;
       await choisirTrajet(maj);
     } catch (e) {

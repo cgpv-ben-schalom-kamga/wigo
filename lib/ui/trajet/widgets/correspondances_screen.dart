@@ -5,6 +5,7 @@ import '../../../data/repositories/demande_repository.dart';
 import '../../../data/repositories/trajet_repository.dart';
 import '../../../domain/models/correspondance.dart';
 import '../../../domain/models/trajet.dart';
+import '../../../domain/services/calcul_itineraire.dart';
 import '../../../domain/services/matching_service.dart';
 import '../../core/themes/app_theme.dart';
 import '../view_models/correspondances_view_model.dart';
@@ -30,6 +31,7 @@ class _CorrespondancesScreenState extends State<CorrespondancesScreen> {
       demandeRepository: context.read<DemandeRepository>(),
       trajetRepository: context.read<TrajetRepository>(),
       matchingService: context.read<MatchingService>(),
+      itineraire: context.read<CalculItineraire>(),
     );
   }
 

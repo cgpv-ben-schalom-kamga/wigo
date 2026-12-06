@@ -33,6 +33,10 @@ class FauxItineraire implements CalculItineraire {
   }
 
   @override
+  Future<List<List<int?>>> matriceDurees(List<Lieu> points) async =>
+      throw UnimplementedError();
+
+  @override
   Future<List<({double lat, double lng})>> traceRoute(List<Lieu> points) async =>
       throw UnimplementedError();
 }
