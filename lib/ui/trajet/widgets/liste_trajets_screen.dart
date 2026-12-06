@@ -259,8 +259,6 @@ class _ListeTrajetsScreenState extends State<ListeTrajetsScreen> {
   );
 
   /// Supprime [t] après confirmation.
-  ///
-  /// Cahier d'analyse : une opération critique demande une confirmation.
   Future<void> _confirmerSuppression(Trajet t) async {
     final n = t.passagersAcceptes.length;
     final ok = await showDialog<bool>(
