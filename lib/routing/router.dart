@@ -45,8 +45,6 @@ final router = GoRouter(
                 ),
                 GoRoute(
                   path: 'publier',
-                  // `extra` contient le trajet à modifier, ou null pour en
-                  // publier un nouveau.
                   builder: (context, state) =>
                       PublierTrajetScreen(trajet: state.extra as Trajet?),
                 ),
